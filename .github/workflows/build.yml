@@ -18,6 +18,21 @@ jobs:
           echo "Project files extracted:"
           find project -maxdepth 3 -type f | head -80
 
+      - name: Set app label and output APK filename
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+          import re
+          root = Path('project/i20launcher-main')
+          strings = root / 'app/src/main/res/values/strings.xml'
+          s = strings.read_text()
+          s, n = re.subn(r'<string name="app_name">.*?</string>', '<string name="app_name">Corsa Launcher</string>', s, count=1)
+          if n != 1:
+              raise SystemExit('app_name string not found exactly once')
+          strings.write_text(s)
+          print('Launcher label set to Corsa Launcher')
+          PY
+
       - name: Patch converter for missing NORMAL attributes and validate inputs
         run: |
           cd project/i20launcher-main
@@ -122,6 +137,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: corsa-launcher-debug-apk
-          path: 'project/**/build/outputs/apk/debug/*.apk'
+          path: 'project/**/build/outputs/apk/debug/Corsa Launcher.apk'
           if-no-files-found: error
           retention-days: 7
