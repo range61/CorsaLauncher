@@ -101,7 +101,7 @@ jobs:
           code="""
           // Procedural four-wheel addition, positioned from transformed body bounds.
           const verts = Object.values(groups).flatMap(g => g.p);
-          const bnd = [0,1,2].map(a => [Math.min(...verts.filter((_,i)=>i%3===a)),Math.max(...verts.filter((_,i)=>i%3===a))]);
+          const bnd=[[Infinity,-Infinity],[Infinity,-Infinity],[Infinity,-Infinity]]; for(let i=0;i<verts.length;i++){const a=i%3,v=verts[i];bnd[a][0]=Math.min(bnd[a][0],v);bnd[a][1]=Math.max(bnd[a][1],v);}
           const [bx,by,bz]=bnd, length=bx[1]-bx[0], h=by[1]-by[0], w=bz[1]-bz[0];
           const R=Math.max(.20,Math.min(.34,h*.19)), cy=by[0]+R*1.08, zs=w*.39;
           const add=(mat,geo)=>{geo.computeVertexNormals();const P=geo.getAttribute('position'),N=geo.getAttribute('normal'),X=geo.index;const g=groups[[mat,0,0]]||=( {name:mat,wheel:0,light:0,map:new Map(),p:[],n:[],x:[]} );const base=g.p.length/3;for(let i=0;i<P.count;i++){g.p.push(P.getX(i),P.getY(i),P.getZ(i));g.n.push(N.getX(i),N.getY(i),N.getZ(i));}for(let i=0;i<X.count;i++)g.x.push(base+X.getX(i));};
