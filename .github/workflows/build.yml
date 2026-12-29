@@ -23,8 +23,8 @@ jobs:
           cd project/i20launcher-main
           npm install --no-save meshoptimizer three three-mesh-bvh
           mkdir -p app/src/main/assets
-          node tools/convert_car.mjs tools/models/opel_corsa_d.glb app/src/main/assets/car_hi.bin node_modules hi
-          node tools/convert_car.mjs tools/models/opel_corsa_d.glb app/src/main/assets/car_lo.bin node_modules lo
+          node tools/convert_car.mjs tools/models/opel_corsa_d.glb app/src/main/assets/car_hi.bin ../node_modules hi
+          node tools/convert_car.mjs tools/models/opel_corsa_d.glb app/src/main/assets/car_lo.bin ../node_modules lo
           test -s app/src/main/assets/car_hi.bin
           test -s app/src/main/assets/car_lo.bin
           ls -lh app/src/main/assets/car_hi.bin app/src/main/assets/car_lo.bin
