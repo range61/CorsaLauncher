@@ -23,6 +23,18 @@ jobs:
           unzip -p i20launcher-corsa-github-actions.zip i20launcher-main/tools/convert_car.mjs
           unzip -p i20launcher-corsa-github-actions.zip i20launcher-main/package.json
           unzip -p i20launcher-corsa-github-actions.zip i20launcher-main/app/src/main/java/com/i20/launcher/Meshes.kt
+          cd project/i20launcher-main
+          node --input-type=module <<'NODE'
+          import fs from 'fs';
+          const b=fs.readFileSync('tools/models/opel_corsa_d.glb');
+          const len=b.readUInt32LE(12); const j=JSON.parse(b.subarray(20,20+len));
+          console.log('GLB accessor count',j.accessors?.length,'bufferViews',j.bufferViews?.length,'meshes',j.meshes?.length);
+          for (const [mi,m] of (j.meshes||[]).entries()) for (const [pi,p] of (m.primitives||[]).entries()) {
+            console.log('primitive',mi,pi,'meshName',m.name,'material',p.material,'indices',p.indices,'attrs',JSON.stringify(p.attributes),'extensions',JSON.stringify(p.extensions));
+          }
+          console.log('accessors without bufferView',JSON.stringify((j.accessors||[]).map((a,i)=>a.bufferView==null?{i,...a}:null).filter(Boolean)));
+          console.log('materials',JSON.stringify((j.materials||[]).map((m,i)=>({i,name:m.name}))))
+          NODE
       - name: Convert Opel Corsa GLB into launcher mesh assets
         run: |
           cd project/i20launcher-main
