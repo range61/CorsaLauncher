@@ -54,11 +54,7 @@ jobs:
           new = 'var plate: String get() = p.getString("plate", "34JV8784")!!; set(v) = p.edit().putString("plate", v).apply()'
           if old not in p: raise SystemExit('Plate preference declaration not found')
           prefs.write_text(p.replace(old, new, 1))
-          manifest = root / 'app/src/main/AndroidManifest.xml'
-          m = manifest.read_text()
-          if 'android:label="i20 Launcher"' not in m: raise SystemExit('Manifest app label not found')
-          manifest.write_text(m.replace('android:label="i20 Launcher"', 'android:label="Corsa Launcher"', 1))
-          print('Patched: gentler simplification, no sloppy decimation, default plate 34JV8784, app label Corsa Launcher')
+          print('Patched: gentler simplification, no sloppy decimation, default plate 34JV8784; app label was set in the prior workflow step')
           PY
           node --check project/i20launcher-main/tools/convert_car.mjs
 
