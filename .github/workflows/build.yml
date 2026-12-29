@@ -33,6 +33,35 @@ jobs:
           print('Launcher label set to Corsa Launcher')
           PY
 
+      - name: Fix model simplification artifacts, set default plate, and app label
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+          root = Path('project/i20launcher-main')
+          conv = root / 'tools/convert_car.mjs'
+          t = conv.read_text()
+          old = "const err = HI ? c[6]*.4 : c[6], cap = HI ? 5 : 1"
+          new = "const err = HI ? c[6]*.12 : c[6]*.22, cap = HI ? 10 : 3"
+          if old not in t: raise SystemExit('Simplifier settings not found; refusing blind patch')
+          t = t.replace(old, new, 1)
+          sloppy = "  if (!['carpaint','windowglass'].includes(g.name) && r.length > 60000*cap) [r] = S.simplifySloppy(r, p, 3, null, 48000*cap, .02)"
+          if sloppy not in t: raise SystemExit('Sloppy simplifier line not found')
+          t = t.replace(sloppy, "  // Keep high-detail body, bumper and wheel meshes intact; sloppy simplification caused visible tearing.", 1)
+          conv.write_text(t)
+          prefs = root / 'app/src/main/java/com/i20/launcher/Prefs.kt'
+          p = prefs.read_text()
+          old = 'var plate: String get() = p.getString("plate", "")!!; set(v) = p.edit().putString("plate", v).apply()'
+          new = 'var plate: String get() = p.getString("plate", "34JV8784")!!; set(v) = p.edit().putString("plate", v).apply()'
+          if old not in p: raise SystemExit('Plate preference declaration not found')
+          prefs.write_text(p.replace(old, new, 1))
+          manifest = root / 'app/src/main/AndroidManifest.xml'
+          m = manifest.read_text()
+          if 'android:label="i20 Launcher"' not in m: raise SystemExit('Manifest app label not found')
+          manifest.write_text(m.replace('android:label="i20 Launcher"', 'android:label="Corsa Launcher"', 1))
+          print('Patched: gentler simplification, no sloppy decimation, default plate 34JV8784, app label Corsa Launcher')
+          PY
+          node --check project/i20launcher-main/tools/convert_car.mjs
+
       - name: Patch converter for missing NORMAL attributes and validate inputs
         run: |
           cd project/i20launcher-main
@@ -132,6 +161,13 @@ jobs:
           else
             gradle assembleDebug
           fi
+
+      - name: Rename APK to Corsa Launcher.apk
+        run: |
+          APK="$(find project -path '*/build/outputs/apk/debug/*.apk' -type f -print -quit)"
+          if [ -z "$APK" ]; then echo 'Debug APK not found'; exit 1; fi
+          cp "$APK" "$(dirname "$APK")/Corsa Launcher.apk"
+          ls -lh "$(dirname "$APK")/Corsa Launcher.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
