@@ -143,6 +143,9 @@ jobs:
           test -s app/src/main/assets/car_lo.bin
           ls -lh app/src/main/assets/car_hi.bin app/src/main/assets/car_lo.bin
 
+      - name: Inspect plate rendering and car transform source
+        run: |
+          grep -Rni -E 'plate|license|number.?plate' project/i20launcher-main/app/src/main/java/com/i20/launcher || true
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
