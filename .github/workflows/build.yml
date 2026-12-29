@@ -105,6 +105,7 @@ jobs:
           }
           console.log('accessors without bufferView',JSON.stringify((j.accessors||[]).map((a,i)=>a.bufferView==null?{i,...a}:null).filter(Boolean)));
           console.log('materials',JSON.stringify((j.materials||[]).map((m,i)=>({i,name:m.name}))))
+          console.log('POSITION accessor bounds',JSON.stringify((j.accessors||[]).map((a,i)=>a.type==='VEC3'&&a.min&&a.max?{i,min:a.min,max:a.max}:null).filter(Boolean)));
           NODE
       - name: Convert Opel Corsa GLB into launcher mesh assets
         run: |
