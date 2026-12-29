@@ -103,10 +103,10 @@ jobs:
           const verts = Object.values(groups).flatMap(g => g.p);
           const bnd=[[Infinity,-Infinity],[Infinity,-Infinity],[Infinity,-Infinity]]; for(let i=0;i<verts.length;i++){const a=i%3,v=verts[i];bnd[a][0]=Math.min(bnd[a][0],v);bnd[a][1]=Math.max(bnd[a][1],v);}
           const [bx,by,bz]=bnd, length=bz[1]-bz[0], h=by[1]-by[0], w=bx[1]-bx[0];
-          const R=Math.max(.18,Math.min(.30,h*.145)), cy=by[0]+R*1.12, xs=w*.37;
+          const R=Math.max(.18,Math.min(.30,h*.145)), cy=by[0]+R*2.05, xs=w*.34;
           const add=(mat,geo)=>{geo.computeVertexNormals();const P=geo.getAttribute('position'),N=geo.getAttribute('normal'),X=geo.index;const g=groups[[mat,0,0]]||=( {name:mat,wheel:0,light:0,map:new Map(),p:[],n:[],x:[]} );const base=g.p.length/3;for(let i=0;i<P.count;i++){g.p.push(P.getX(i),P.getY(i),P.getZ(i));g.n.push(N.getX(i),N.getY(i),N.getZ(i));}for(let i=0;i<X.count;i++)g.x.push(base+X.getX(i));};
-          for(const z of [bz[0]+length*.27,bz[0]+length*.73])for(const side of [-1,1]){const x=side*xs;const t=new THREE.TorusGeometry(R*.78,R*.22,20,40);t.rotateY(Math.PI/2);t.translate(x,cy,z);add('tire',t);const rim=new THREE.CylinderGeometry(R*.64,R*.64,.055,32);rim.rotateZ(Math.PI/2);rim.translate(x+side*.035,cy,z);add('rim_second',rim);const hub=new THREE.CylinderGeometry(R*.14,R*.14,.065,24);hub.rotateZ(Math.PI/2);hub.translate(x+side*.075,cy,z);add('chrome',hub);}
-          console.log('Added four wheels from model bounds',JSON.stringify(bnd));
+          for(const z of [bz[0]+length*.23,bz[0]+length*.77])for(const side of [-1,1]){const x=side*xs;const t=new THREE.TorusGeometry(R*.82,R*.16,24,48);t.rotateY(Math.PI/2);t.translate(x,cy,z);add('tire',t);const rim=new THREE.CylinderGeometry(R*.66,R*.66,.075,40);rim.rotateZ(Math.PI/2);rim.translate(x+side*.025,cy,z);add('rim_second',rim);const hub=new THREE.CylinderGeometry(R*.12,R*.12,.085,32);hub.rotateZ(Math.PI/2);hub.translate(x+side*.07,cy,z);add('chrome',hub);}
+          console.log('Wheel placement v2: raised into arch zone; bounds and centers',JSON.stringify(bnd));
           """
           s=s.replace(key,key+'\n'+code,1)
           p.write_text(s)
