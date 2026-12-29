@@ -18,6 +18,11 @@ jobs:
           echo "Project files extracted:"
           find project -maxdepth 3 -type f | head -80
 
+      - name: Debug converter source and GLB structure
+        run: |
+          unzip -p i20launcher-corsa-github-actions.zip i20launcher-main/tools/convert_car.mjs
+          unzip -p i20launcher-corsa-github-actions.zip i20launcher-main/package.json
+          unzip -p i20launcher-corsa-github-actions.zip i20launcher-main/app/src/main/java/com/i20/launcher/Meshes.kt
       - name: Convert Opel Corsa GLB into launcher mesh assets
         run: |
           cd project/i20launcher-main
