@@ -132,6 +132,29 @@ jobs:
           console.log('POSITION accessor bounds',JSON.stringify((j.accessors||[]).map((a,i)=>a.type==='VEC3'&&a.min&&a.max?{i,min:a.min,max:a.max}:null).filter(Boolean)));
           console.log('Mesh names:',JSON.stringify((j.meshes||[]).map((m,i)=>({i,name:m.name,prims:m.primitives?.length}))))
           NODE
+      - name: Export model geometry diagnostics for wheel alignment
+        run: |
+          cd project/i20launcher-main
+          node --input-type=module <<'NODE'
+          import fs from 'fs';
+          const b=fs.readFileSync('tools/models/opel_corsa_d.glb');
+          const len=b.readUInt32LE(12), j=JSON.parse(b.subarray(20,20+len));
+          const report={nodes:(j.nodes||[]).map((n,i)=>({i,name:n.name,mesh:n.mesh,translation:n.translation,rotation:n.rotation,scale:n.scale,children:n.children})),
+            meshes:(j.meshes||[]).map((m,i)=>({i,name:m.name,primitives:(m.primitives||[]).map(p=>({material:j.materials?.[p.material]?.name,indexCount:j.accessors?.[p.indices]?.count,positionAccessor:p.attributes?.POSITION,positionBounds:j.accessors?.[p.attributes?.POSITION]?.min&&j.accessors?.[p.attributes?.POSITION]?.max?{min:j.accessors[p.attributes.POSITION].min,max:j.accessors[p.attributes.POSITION].max}:null}))})),
+            materials:(j.materials||[]).map((m,i)=>({i,name:m.name,alphaMode:m.alphaMode})),
+            scenes:j.scenes,scene:j.scene};
+          fs.writeFileSync('corsa-model-diagnostics.json',JSON.stringify(report,null,2));
+          console.log('Saved model hierarchy/material/bounds diagnostic report');
+          NODE
+          cat corsa-model-diagnostics.json
+
+      - name: Upload model diagnostic report
+        uses: actions/upload-artifact@v4
+        with:
+          name: corsa-model-diagnostics
+          path: project/i20launcher-main/corsa-model-diagnostics.json
+          retention-days: 7
+
       - name: Convert Opel Corsa GLB into launcher mesh assets
         run: |
           cd project/i20launcher-main
