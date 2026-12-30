@@ -72,9 +72,13 @@ jobs:
           conv.write_text(t)
           car = root / 'app/src/main/java/com/i20/launcher/CarView.kt'
           cs = car.read_text()
+          # Remove the renderer function and its calls with syntax-safe line matching.
           cs, block_count = re.subn(r'(?s)\n\s*private fun drawPlates\(\)\s*\{.*?\n\s*\}', '', cs, count=1)
           if block_count != 1: raise SystemExit('Could not remove launcher plate-rendering function')
-          cs, call_count = re.subn(r'(?m)^\s*drawPlates\(\)\s*
+          cs, call_count = re.subn(r'(?m)^\s*drawPlates\(\)\s*$', '// Corsa model has no plate overlay', cs)
+          if call_count < 1: raise SystemExit('Could not remove launcher plate-rendering calls')
+          cs, flare_count = re.subn(r'(?m)^\s*flares\(lamp, n\)\s*$', '// Corsa model: disable fixed i20 headlight flare positions', cs)
+          if flare_count != 1: raise SystemExit('Could not remove hard-coded i20 headlight flare call')
           car.write_text(cs)
           print('Applied navy paint, clean triangle geometry, detail-preserving simplification, and no launcher plates.')
           PY
