@@ -39,6 +39,27 @@ jobs:
           coord_new = 'o.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(v*12000))),i*2)'
           if coord_old not in t: raise SystemExit('Coordinate int16 write not found')
           t = t.replace(coord_old, coord_new, 1)
+          # Recolor the body in a deep navy blue instead of the converter's gray.
+          t = t.replace("carpaint:[.95,.955,.965,1,1,0,.0006]", "carpaint:[.035,.075,.25,1,1,0,.0006]", 1)
+          t = t.replace("material:[.60,.62,.65,1,1,1,.002]", "material:[.035,.075,.25,1,1,1,.002]", 1)
+          # Compute the GLB's actual lowest world-space vertex and place it on the ground.
+          marker = "// renk, parlaklık, alfa, metal, hata payı(m)"
+          ground = """// Modelin gerçek dünya koordinatlarındaki en alt noktasını hesapla.
+const minY = (() => { let min = Infinity
+  j.nodes.forEach((n, ni) => { if (n.mesh == null) return
+    let m = I; for (let k = ni; k != null; k = parent[k]) m = mul(j.nodes[k].matrix || I, m)
+    for (const p of j.meshes[n.mesh].primitives) {
+      const P = acc(p.attributes.POSITION, Float32Array, 3)
+      for (let k = 0; k < P.length; k += 3) { const y = m[1]*P[k] + m[5]*P[k+1] + m[9]*P[k+2] + m[13]; min = Math.min(min, y) }
+    }
+  }); return min
+})()
+const groundLift = -minY
+"""
+          if marker not in t: raise SystemExit('Ground offset insertion marker missing')
+          t = t.replace(marker, ground + marker, 1)
+          if '(r[1]+140)*.01' not in t: raise SystemExit('Old fixed model lift not found')
+          t = t.replace('(r[1]+140)*.01', '(r[1]+groundLift)*.01', 1)
           old_group = 'for (const g of Object.values(groups)) { const c = L[g.name]'
           new_group = 'for (const g of Object.values(groups)) { const c = L[g.name] || L.material'
           if old_group not in t: raise SystemExit('Material fallback insertion point not found')
