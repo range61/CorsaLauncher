@@ -74,6 +74,11 @@ jobs:
           new_group = 'for (const g of Object.values(groups)) { const c = L[g.name] || L.material'
           if old_group not in t: raise SystemExit('Material fallback insertion point not found')
           t = t.replace(old_group, new_group, 1)
+          paint_old = 'carpaint:[.95,.955,.965,1,1,0,.0006]'
+          paint_new = 'carpaint:[.025,.055,.22,1,1,0,.0006]'
+          if paint_old not in t: raise SystemExit('Hard-coded white carpaint entry not found')
+          t = t.replace(paint_old, paint_new, 1)
+          print('Converter carpaint fixed to dark navy blue.')
           conv.write_text(t)
           print('Fixed invalid const property assignment in converter.')
           PY
