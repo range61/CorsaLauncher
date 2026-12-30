@@ -11,14 +11,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Extract project ZIP
         run: |
           unzip -o CorsaLauncher-Corsa-clean-source.zip -d project
-          echo "Project files extracted:"
-          find project -maxdepth 3 -type f | head -80
-
-      - name: Set app label and default plate
+      - name: Fix app label, default plate, and converter syntax
         run: |
           python3 <<'PY'
           from pathlib import Path
@@ -27,27 +23,27 @@ jobs:
           manifest = root / 'app/src/main/AndroidManifest.xml'
           s = manifest.read_text()
           s, n = re.subn(r'android:label="i20 Launcher"', 'android:label="Corsa Launcher"', s, count=1)
-          if n != 1:
-              raise SystemExit('Main application label not found exactly once in AndroidManifest.xml')
+          if n != 1: raise SystemExit('Main app label not found')
           manifest.write_text(s)
           prefs = root / 'app/src/main/java/com/i20/launcher/Prefs.kt'
           p = prefs.read_text()
           old = 'var plate: String get() = p.getString("plate", "")!!; set(v) = p.edit().putString("plate", v).apply()'
           new = 'var plate: String get() = p.getString("plate", "34JV8784")!!; set(v) = p.edit().putString("plate", v).apply()'
-          if old not in p:
-              raise SystemExit('Plate preference declaration not found')
+          if old not in p: raise SystemExit('Plate preference declaration not found')
           prefs.write_text(p.replace(old, new, 1))
-          print('Set Corsa Launcher app label and default plate.')
+          conv = root / 'tools/convert_car.mjs'
+          t = conv.read_text()
+          if 'const L.lens =' not in t: raise SystemExit('Known converter syntax error not found')
+          t = t.replace('const L.lens =', 'L.lens =', 1)
+          conv.write_text(t)
+          print('Fixed invalid const property assignment in converter.')
           PY
-
-      - name: Validate Corsa converter and model
+      - name: Validate converter and GLB
         run: |
           cd project/i20launcher-main
           node --check tools/convert_car.mjs
           test -s opel_corsa_5door_2011_remake.glb
-          echo "Using clean source ZIP's root Opel Corsa GLB and converter."
-
-      - name: Convert Opel Corsa GLB into launcher mesh assets
+      - name: Convert Corsa GLB to launcher mesh files
         run: |
           cd project/i20launcher-main
           npm install --no-save meshoptimizer three three-mesh-bvh
@@ -56,35 +52,28 @@ jobs:
           test -s app/src/main/assets/car_hi.bin
           test -s app/src/main/assets/car_lo.bin
           ls -lh app/src/main/assets/car_hi.bin app/src/main/assets/car_lo.bin
-
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
-
       - name: Install Android SDK packages
         run: |
           sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
       - name: Build debug APK
         run: |
           cd project/i20launcher-main
           chmod +x ./gradlew
           ./gradlew assembleDebug
-
-      - name: Rename APK to Corsa Launcher.apk
+      - name: Rename APK
         run: |
           APK="$(find project -path '*/build/outputs/apk/debug/*.apk' -type f -print -quit)"
           if [ -z "$APK" ]; then echo 'Debug APK not found'; exit 1; fi
           cp "$APK" "$(dirname "$APK")/Corsa Launcher.apk"
-          ls -lh "$(dirname "$APK")/Corsa Launcher.apk"
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
