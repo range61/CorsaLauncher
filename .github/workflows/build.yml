@@ -81,89 +81,11 @@ jobs:
           PY
           node --check project/i20launcher-main/tools/convert_car.mjs
 
-      - name: Fix imported GLB scale and recenter geometry to launcher dimensions
-        run: |
-          python3 <<'PY'
-          from pathlib import Path
-          p=Path('project/i20launcher-main/tools/convert_car.mjs')
-          s=p.read_text()
-          old='return [r[2], r[1], -r[0]]'
-          new='return [r[2]*.01, (r[1]*.01) + .308, -r[0]*.01]'
-          if old not in s: raise SystemExit('Expected current axis+ground transform not found; refusing blind patch')
-          p.write_text(s.replace(old,new,1))
-          print('Converted GLB centimeters to meters and preserved ground offset.')
-          PY
-
-      - name: Patch converter for missing NORMAL attributes, transform-correct normals, and validate inputs
+      - name: Validate converter after model transforms
         run: |
           cd project/i20launcher-main
-          python3 <<'PY'
-          from pathlib import Path
-          p = Path('tools/convert_car.mjs')
-          s = p.read_text()
-          old = "const P = acc(p.attributes.POSITION, Float32Array, 3), N = acc(p.attributes.NORMAL, Float32Array, 3), X = acc(p.indices, Uint32Array, 1); before += X.length/3"
-          new = """const P = acc(p.attributes.POSITION, Float32Array, 3), X = acc(p.indices, Uint32Array, 1);
-          let N;
-          if (p.attributes.NORMAL != null) N = acc(p.attributes.NORMAL, Float32Array, 3);
-          else {
-            console.warn('Mesh has no NORMAL; calculating triangle normals:', j.meshes[n.mesh].name);
-            N = new Float32Array(P.length);
-            for (let t = 0; t + 2 < X.length; t += 3) {
-              const ia=X[t]*3, ib=X[t+1]*3, ic=X[t+2]*3;
-              const ax=P[ib]-P[ia], ay=P[ib+1]-P[ia+1], az=P[ib+2]-P[ia+2];
-              const bx=P[ic]-P[ia], by=P[ic+1]-P[ia+1], bz=P[ic+2]-P[ia+2];
-              const nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
-              for (const q of [ia,ib,ic]) { N[q]+=nx; N[q+1]+=ny; N[q+2]+=nz; }
-            }
-            for (let k=0;k<N.length;k+=3) { const l=Math.hypot(N[k],N[k+1],N[k+2])||1; N[k]/=l; N[k+1]/=l; N[k+2]/=l; }
-          }
-          before += X.length/3"""
-          if old not in s:
-              raise SystemExit('Expected converter line not found; refusing to patch blindly')
-          p.write_text(s.replace(old,new))
-          print('Patched missing-NORMAL fallback; converter syntax/input checks next.')
-          PY
-          # Apply inverse-transpose node transform to normals (correct under non-uniform scale).
-          python3 <<'PY'
-          from pathlib import Path
-          p=Path('tools/convert_car.mjs'); s=p.read_text()
-          old="const pp = [], nn = []; let lo=[9,9,9], hi=[-9,-9,-9]"
-          new="""const pp = [], nn = []; let lo=[9,9,9], hi=[-9,-9,-9];
-              // glTF normals require inverse-transpose of the composed world matrix.
-              const A=[m[0],m[1],m[2],m[4],m[5],m[6],m[8],m[9],m[10]];
-              const det=A[0]*(A[4]*A[8]-A[5]*A[7])-A[1]*(A[3]*A[8]-A[5]*A[6])+A[2]*(A[3]*A[7]-A[4]*A[6]);
-              const invT= Math.abs(det)>1e-12 ? [(A[4]*A[8]-A[5]*A[7])/det,(A[5]*A[6]-A[3]*A[8])/det,(A[3]*A[7]-A[4]*A[6])/det,(A[2]*A[7]-A[1]*A[8])/det,(A[0]*A[8]-A[2]*A[6])/det,(A[1]*A[6]-A[0]*A[7])/det,(A[1]*A[5]-A[2]*A[4])/det,(A[2]*A[3]-A[0]*A[5])/det,(A[0]*A[4]-A[1]*A[3])/det] : A;"""
-          if old not in s: raise SystemExit('Normal transform insertion point not found')
-          s=s.replace(old,new,1)
-          old2="const q = tf(P,k,1), r = tf(N,k,0), l = Math.hypot(...r)||1; pp.push(q); nn.push(r.map(v=>v/l));"
-          new2="const q = tf(P,k,1), nx=N[k],ny=N[k+1],nz=N[k+2], r=[invT[0]*nx+invT[1]*ny+invT[2]*nz,invT[3]*nx+invT[4]*ny+invT[5]*nz,invT[6]*nx+invT[7]*ny+invT[8]*nz], l=Math.hypot(...r)||1; pp.push(q); nn.push([r[2]/l,r[1]/l,-r[0]/l]);"
-          if old2 not in s: raise SystemExit('Normal transform replacement point not found')
-          s=s.replace(old2,new2,1)
-          p.write_text(s)
-          PY
-          # Model's lowest GLB point is about -0.308 m; raise the entire mesh so tire bottoms sit on the renderer's y=0 ground.
-          python3 <<'PY'
-          from pathlib import Path
-          p=Path('tools/convert_car.mjs'); s=p.read_text()
-          old='return [r[2], r[1], -r[0]]'
-          new='return [r[2], r[1] + .308, -r[0]]'
-          if old not in s: raise SystemExit('GLB axis conversion line not found')
-          s=s.replace(old,new,1)
-          # Wheel/tire material fallback is handled above; do not re-patch converter loop here.
-          # Keep separately rendered front/rear plate aligned with the whole model's ground correction.
-          c=Path('app/src/main/java/com/i20/launcher/CarView.kt'); t=c.read_text()
-          old='2.013f,.421f,.26f,0f,1f, 2.013f,.421f,-.26f,1f,1f, 2.013f,.531f,.26f,0f,0f, 2.013f,.531f,-.26f,1f,0f,'
-          new='2.013f,.729f,.26f,0f,1f, 2.013f,.729f,-.26f,1f,1f, 2.013f,.839f,.26f,0f,0f, 2.013f,.839f,-.26f,1f,0f,'
-          if old not in t: raise SystemExit('Front plate vertex block not found')
-          t=t.replace(old,new,1)
-          old='-2.009f,.459f,-.26f,0f,1f, -2.009f,.459f,.26f,1f,1f, -1.983f,.568f,-.26f,0f,0f, -1.983f,.568f,.26f,1f,0f'
-          new='-2.009f,.767f,-.26f,0f,1f, -2.009f,.767f,.26f,1f,1f, -1.983f,.876f,-.26f,0f,0f, -1.983f,.876f,.26f,1f,0f'
-          if old not in t: raise SystemExit('Rear plate vertex block not found')
-          c.write_text(t.replace(old,new,1))
-          print('Applied: model ground offset +0.308 m; GLB-native wheel/rim/tire materials; plate follows model offset')
-          PY
           node --check tools/convert_car.mjs
-
+          echo "Earlier transform step already applied scale and ground correction; skip duplicate patch."
       - name: Debug converter source and GLB structure
         run: |
           unzip -p i20launcher-corsa-github-actions.zip i20launcher-main/tools/convert_car.mjs
