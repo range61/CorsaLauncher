@@ -72,47 +72,46 @@ jobs:
           conv.write_text(t)
           print('Applied navy carpaint and missing-normal generation.')
           PY
-                - name: Validate converter and GLB
-                  run: |
-                    cd project/i20launcher-main
-                    node --check tools/convert_car.mjs
-                    test -s opel_corsa_d_opc_2010.glb
-                - name: Convert uploaded Opel Corsa OPC GLB to launcher mesh files
-                  run: |
-                    cd project/i20launcher-main
-                    npm install --no-save meshoptimizer three three-mesh-bvh
-                    node tools/convert_car.mjs opel_corsa_d_opc_2010.glb app/src/main/assets/car_hi.bin $PWD/node_modules hi
-                    node tools/convert_car.mjs opel_corsa_d_opc_2010.glb app/src/main/assets/car_lo.bin $PWD/node_modules lo
-                    test -s app/src/main/assets/car_hi.bin
-                    test -s app/src/main/assets/car_lo.bin
-                    ls -lh app/src/main/assets/car_hi.bin app/src/main/assets/car_lo.bin
-                - name: Set up JDK 17
-                  uses: actions/setup-java@v6
-                  with:
-                    distribution: temurin
-                    java-version: '17'
-                - name: Set up Android SDK
-                  uses: android-actions/setup-android@v4
-                  with:
-                    packages: 'platform-tools'
-                - name: Install Android SDK packages
-                  run: |
-                    sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-                - name: Build debug APK
-                  run: |
-                    cd project/i20launcher-main
-                    chmod +x ./gradlew
-                    ./gradlew assembleDebug
-                - name: Rename APK
-                  run: |
-                    APK="$(find project -path '*/build/outputs/apk/debug/*.apk' -type f -print -quit)"
-                    if [ -z "$APK" ]; then echo 'Debug APK not found'; exit 1; fi
-                    cp "$APK" "$(dirname "$APK")/Corsa Launcher.apk"
-                - name: Upload APK
-                  uses: actions/upload-artifact@v4
-                  with:
-                    name: corsa-launcher-debug-apk
-                    path: 'project/**/build/outputs/apk/debug/Corsa Launcher.apk'
-                    if-no-files-found: error
-                    retention-days: 7
-          
+      - name: Validate converter and GLB
+        run: |
+          cd project/i20launcher-main
+          node --check tools/convert_car.mjs
+          test -s opel_corsa_d_opc_2010.glb
+      - name: Convert uploaded Opel Corsa OPC GLB to launcher mesh files
+        run: |
+          cd project/i20launcher-main
+          npm install --no-save meshoptimizer three three-mesh-bvh
+          node tools/convert_car.mjs opel_corsa_d_opc_2010.glb app/src/main/assets/car_hi.bin $PWD/node_modules hi
+          node tools/convert_car.mjs opel_corsa_d_opc_2010.glb app/src/main/assets/car_lo.bin $PWD/node_modules lo
+          test -s app/src/main/assets/car_hi.bin
+          test -s app/src/main/assets/car_lo.bin
+          ls -lh app/src/main/assets/car_hi.bin app/src/main/assets/car_lo.bin
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build debug APK
+        run: |
+          cd project/i20launcher-main
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
+      - name: Rename APK
+        run: |
+          APK="$(find project -path '*/build/outputs/apk/debug/*.apk' -type f -print -quit)"
+          if [ -z "$APK" ]; then echo 'Debug APK not found'; exit 1; fi
+          cp "$APK" "$(dirname "$APK")/Corsa Launcher.apk"
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: corsa-launcher-debug-apk
+          path: 'project/**/build/outputs/apk/debug/Corsa Launcher.apk'
+          if-no-files-found: error
+          retention-days: 7
