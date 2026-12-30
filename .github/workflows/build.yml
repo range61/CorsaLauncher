@@ -29,14 +29,10 @@ jobs:
           conv = root / 'tools/convert_car.mjs'
           t = conv.read_text()
           # Remove all plate geometry from the imported GLB; user confirms model has no plates.
-          old_mesh = "for (const p of j.meshes) for (const prim of p.primitives) {"
-          new_mesh = "for (const p of j.meshes) for (const prim of p.primitives) { if (/plate|license|number.?plate|kennzeichen/i.test((j.materials[prim.material]?.name || '') + ' ' + (p.name || ''))) continue;"
-          if old_mesh not in t: raise SystemExit('Primitive loop insertion point not found')
-          t = t.replace(old_mesh, new_mesh, 1)
           # Map the GLB's actual body-shell materials to the launcher carpaint shader.
-          old_mat = "let name = j.materials[p.material].name"
-          new_mat = "let name = j.materials[p.material].name; if (['material','material_11','nodmg1','edge_color000255','edge_color505050255','edge_color51102204255','edge_color128128128255','edge_color153153153255','Matte__FF4'].includes(name)) name = 'carpaint'"
-          if old_mat not in t: raise SystemExit('Material name mapping insertion point not found')
+          old_mat = "for (const p of j.meshes[n.mesh].primitives) { let name = j.materials[p.material].name"
+          new_mat = "for (const p of j.meshes[n.mesh].primitives) { let name = j.materials[p.material].name; if (/plate|license|number.?plate|kennzeichen/i.test(name + ' ' + (j.meshes[n.mesh].name || ''))) { before += j.accessors[p.indices].count/3; continue } ; if (['material','material_11','nodmg1','edge_color000255','edge_color505050255','edge_color51102204255','edge_color128128128255','edge_color153153153255','Matte__FF4'].includes(name)) name = 'carpaint'"
+          if old_mat not in t: raise SystemExit('Actual nested primitive loop not found')
           t = t.replace(old_mat, new_mat, 1)
           t, n = re.subn(r'(?m)^\s*const L\.lens\s*=', 'L.lens =', t, count=1)
           if n == 0: t, n = re.subn(r'(?m)^\s*const L\s*\.\s*lens\s*=', 'L.lens =', t, count=1)
