@@ -47,8 +47,8 @@ jobs:
         run: |
           cd project/i20launcher-main
           npm install --no-save meshoptimizer three three-mesh-bvh
-          node tools/convert_car.mjs opel_corsa_5door_2011_remake.glb app/src/main/assets/car_hi.bin node_modules hi
-          node tools/convert_car.mjs opel_corsa_5door_2011_remake.glb app/src/main/assets/car_lo.bin node_modules lo
+          node tools/convert_car.mjs opel_corsa_5door_2011_remake.glb app/src/main/assets/car_hi.bin $PWD/node_modules hi
+          node tools/convert_car.mjs opel_corsa_5door_2011_remake.glb app/src/main/assets/car_lo.bin $PWD/node_modules lo
           test -s app/src/main/assets/car_hi.bin
           test -s app/src/main/assets/car_lo.bin
           ls -lh app/src/main/assets/car_hi.bin app/src/main/assets/car_lo.bin
