@@ -75,9 +75,10 @@ jobs:
           # Remove the renderer function and its calls with syntax-safe line matching.
           cs, block_count = re.subn(r'(?s)\n\s*private fun drawPlates\(\)\s*\{.*?\n\s*\}', '', cs, count=1)
           if block_count != 1: raise SystemExit('Could not remove launcher plate-rendering function')
-          cs, call_count = re.subn(r'(?m)^[ \\t]*drawPlates\(\)[ \\t]*
+          cs = cs.replace("drawPlates()", "// drawPlates disabled for Corsa model")
+          cs = cs.replace("flares(lamp, n)", "// fixed i20 flare positions disabled for Corsa")
           car.write_text(cs)
-          print('Applied navy paint, clean triangle geometry, detail-preserving simplification, and no launcher plates.')
+          print('Disabled legacy plate overlay and i20-specific flare calls.')
           PY
       - name: Validate converter and GLB
         run: |
