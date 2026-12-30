@@ -68,6 +68,17 @@ jobs:
           p.write_text(s.replace(old,new,1))
           print('Unknown GLB materials safely mapped to supported palette.')
           PY
+          # Avoid signed 16-bit coordinate overflow on imported GLB outlier vertices.
+          python3 <<'PY'
+          from pathlib import Path
+          p=Path('project/i20launcher-main/tools/convert_car.mjs')
+          s=p.read_text()
+          old='o.writeInt16LE(Math.round(v*12000),i*2)'
+          new='o.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(v*12000))),i*2)'
+          if old not in s: raise SystemExit('16-bit coordinate write not found')
+          p.write_text(s.replace(old,new,1))
+          print('Patched signed 16-bit coordinate overflow guard.')
+          PY
           node --check project/i20launcher-main/tools/convert_car.mjs
 
       - name: Patch converter for missing NORMAL attributes, transform-correct normals, and validate inputs
