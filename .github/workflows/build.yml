@@ -79,8 +79,14 @@ jobs:
           if paint_old not in t: raise SystemExit('Hard-coded white carpaint entry not found')
           t = t.replace(paint_old, paint_new, 1)
           print('Converter carpaint fixed to dark navy blue.')
+          # The app's final paint color is baked by convert_car.mjs into car_lo.bin/car_hi.bin.
+          # GLB baseColorFactor alone cannot recolor this custom mesh pipeline.
+          paint_old = 'carpaint:[.95,.955,.965,1,1,0,.0006]'
+          paint_new = 'carpaint:[.025,.055,.22,1,1,0,.0006]'
+          if paint_old not in t: raise SystemExit('Converter carpaint color declaration not found')
+          t = t.replace(paint_old, paint_new, 1)
           conv.write_text(t)
-          print('Fixed invalid const property assignment in converter.')
+          print('Fixed converter syntax and baked dark navy paint into mesh output.')
           PY
       - name: Validate converter and GLB
         run: |
