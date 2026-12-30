@@ -48,15 +48,19 @@ jobs:
           if typ != 0x4E4F534A: raise SystemExit('GLB JSON chunk missing')
           doc = json.loads(data[20:20+length].decode('utf-8').rstrip(' \\x00'))
           recolored = []
-          excluded = ('glass','window','tire','tyre','rubber','wheel','rim','chrome','metal','black','trim','grille','grill','lamp','light','lens','transparent','interior','seat','mirror')
-          for mat in doc.get('materials', []):
+          excluded = ('glass','window','tire','tyre','rubber','wheel','rim','chrome','metal','black','trim','grille','grill','lamp','light','lens','transparent','interior','seat','mirror','headlight','taillight')
+          mats = doc.get('materials', [])
+          print('GLB material inventory:', [(i,m.get('name','<unnamed>'),bool(m.get('pbrMetallicRoughness',{}).get('baseColorTexture'))) for i,m in enumerate(mats)])
+          for i, mat in enumerate(mats):
               name = mat.get('name','').lower()
-              # Recolor paint/body/exterior materials; skip glass, tires, lights and dark trim.
-              if any(word in name for word in ('paint','body','car','opel','exterior','white')) and not any(word in name for word in excluded):
-                  mat.setdefault('pbrMetallicRoughness', {})['baseColorFactor'] = [0.025,0.055,0.22,1.0]
-                  recolored.append(name or 'unnamed')
+              pbr = mat.setdefault('pbrMetallicRoughness', {})
+              # Include generic/unlabelled exterior paint materials: white texture is multiplied by navy.
+              if (any(word in name for word in ('paint','body','car','opel','exterior','white')) or
+                  (not name and pbr.get('baseColorTexture'))) and not any(word in name for word in excluded):
+                  pbr['baseColorFactor'] = [0.025,0.055,0.22,1.0]
+                  recolored.append((i,name or '<unnamed>'))
           print('Dark navy materials recolored:', recolored)
-          if not recolored: raise SystemExit('No body/paint materials matched for navy recolor')
+          if not recolored: raise SystemExit('No candidate body materials matched')
           raw = json.dumps(doc,separators=(',',':')).encode()
           raw += b' ' * ((4-len(raw)%4)%4)
           data[20:20+length] = raw
