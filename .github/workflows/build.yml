@@ -67,11 +67,11 @@ jobs:
                 }
                 for (let k=0;k<N.length;k+=3) { const l=Math.hypot(N[k],N[k+1],N[k+2])||1; N[k]/=l; N[k+1]/=l; N[k+2]/=l }
               }'''
-                    if old_norm not in t: raise SystemExit('Position/normal/index accessor line not found')
-                    t = t.replace(old_norm, new_norm, 1)
-                    conv.write_text(t)
-                    print('Applied navy carpaint and missing-normal generation.')
-                    PY
+          if old_norm not in t: raise SystemExit('Position/normal/index accessor line not found')
+          t = t.replace(old_norm, new_norm, 1)
+          conv.write_text(t)
+          print('Applied navy carpaint and missing-normal generation.')
+          PY
                 - name: Validate converter and GLB
                   run: |
                     cd project/i20launcher-main
