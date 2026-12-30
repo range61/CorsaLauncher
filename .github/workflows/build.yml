@@ -26,14 +26,13 @@ jobs:
           s, n = re.subn(r'android:label="i20 Launcher"', 'android:label="Corsa Launcher"', s, count=1)
           if n != 1: raise SystemExit('Main app label not found')
           manifest.write_text(s)
-          prefs = root / 'app/src/main/java/com/i20/launcher/Prefs.kt'
-          p = prefs.read_text()
-          old = 'var plate: String get() = p.getString("plate", "")!!; set(v) = p.edit().putString("plate", v).apply()'
-          new = 'var plate: String get() = p.getString("plate", "34JV8784")!!; set(v) = p.edit().putString("plate", v).apply()'
-          if old not in p: raise SystemExit('Plate preference declaration not found')
-          prefs.write_text(p.replace(old, new, 1))
           conv = root / 'tools/convert_car.mjs'
           t = conv.read_text()
+          # Map the GLB's actual body-shell materials to the launcher carpaint shader.
+          old_mat = "let name = j.materials[p.material].name"
+          new_mat = "let name = j.materials[p.material].name; if (['material','material_11','nodmg1','edge_color000255','edge_color505050255','edge_color51102204255','edge_color128128128255','edge_color153153153255','Matte__FF4'].includes(name)) name = 'carpaint'"
+          if old_mat not in t: raise SystemExit('Material name mapping insertion point not found')
+          t = t.replace(old_mat, new_mat, 1)
           t, n = re.subn(r'(?m)^\s*const L\.lens\s*=', 'L.lens =', t, count=1)
           if n == 0: t, n = re.subn(r'(?m)^\s*const L\s*\.\s*lens\s*=', 'L.lens =', t, count=1)
           if n != 1: raise SystemExit('Could not repair lens declaration')
