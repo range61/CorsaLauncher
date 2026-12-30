@@ -93,6 +93,8 @@ jobs:
           cs = car.read_text()
           cs, count = re.subn(r'\s*drawPlates\(\)', '', cs)
           if count < 2: raise SystemExit('Could not remove launcher-added plate drawing')
+          cs, flare_count = re.subn(r'\s*flares\(lamp, n\)', '', cs)
+          if flare_count != 1: raise SystemExit('Could not remove hard-coded i20 headlight flare positions')
           car.write_text(cs)
           print('Applied navy paint, clean triangle geometry, detail-preserving simplification, and no launcher plates.')
           PY
