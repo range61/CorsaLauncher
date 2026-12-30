@@ -77,12 +77,24 @@ jobs:
           if old_group not in t: raise SystemExit('Material fallback insertion point not found')
           t = t.replace(old_group, new_group, 1)
           paint_old = 'carpaint:[.95,.955,.965,1,1,0,.0006]'
-          paint_new = 'carpaint:[.055,.12,.42,.58,1,0,.0006]'
+          paint_new = 'carpaint:[.018,.045,.17,1.15,1,.24,.00035]'
           if paint_old not in t: raise SystemExit('Hard-coded white carpaint entry not found')
           t = t.replace(paint_old, paint_new, 1)
           print('Converter carpaint fixed to dark navy blue.')
           conv.write_text(t)
-          print('Saved converter fixes; lens declaration repaired and navy paint set.')
+          # Refine metallic navy paint highlights and reduce harsh pinpoint reflections.
+          carview = root / 'app/src/main/java/com/i20/launcher/CarView.kt'
+          cv = carview.read_text()
+          spec_old = 'pow(max(dot(r,sd),0.),180.)*gloss*sunc*1.4*occ'
+          spec_new = 'pow(max(dot(r,sd),0.),125.)*gloss*sunc*1.55*occ'
+          if spec_old not in cv: raise SystemExit('Car paint specular shader line not found')
+          cv = cv.replace(spec_old, spec_new, 1)
+          env_old = 'e*(f+metal*C.rgb*.95)*occ+rim*gloss*.5*occ'
+          env_new = 'e*(f+metal*C.rgb*1.08)*occ+rim*gloss*.42*occ'
+          if env_old not in cv: raise SystemExit('Paint environment reflection line not found')
+          cv = cv.replace(env_old, env_new, 1)
+          carview.write_text(cv)
+          print('Saved converter, deep navy paint, and smoother body highlight shader.')
           PY
       - name: Validate converter and GLB
         run: |
