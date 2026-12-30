@@ -58,7 +58,7 @@ jobs:
           PY
           node --check project/i20launcher-main/tools/convert_car.mjs
 
-      - name: Patch converter for missing NORMAL attributes and validate inputs
+      - name: Patch converter for missing NORMAL attributes, transform-correct normals, and validate inputs
         run: |
           cd project/i20launcher-main
           python3 <<'PY'
@@ -87,28 +87,22 @@ jobs:
           p.write_text(s.replace(old,new))
           print('Patched missing-NORMAL fallback; converter syntax/input checks next.')
           PY
-          node --check tools/convert_car.mjs
-
-      - name: Inject four procedural wheels into converted car model
-        run: |
-          cd project/i20launcher-main
-          python3 - <<'PY'
+          # Apply inverse-transpose node transform to normals (correct under non-uniform scale).
+          python3 <<'PY'
           from pathlib import Path
-          p=Path('tools/convert_car.mjs')
-          s=p.read_text()
-          key="const { MeshBVH } = await import(libs + '/three-mesh-bvh/build/index.module.js')"
-          if key not in s: raise SystemExit('converter injection point missing')
-          code="""
-          // Procedural four-wheel addition, positioned from transformed body bounds.
-          const verts = Object.values(groups).flatMap(g => g.p);
-          const bnd=[[Infinity,-Infinity],[Infinity,-Infinity],[Infinity,-Infinity]]; for(let i=0;i<verts.length;i++){const a=i%3,v=verts[i];bnd[a][0]=Math.min(bnd[a][0],v);bnd[a][1]=Math.max(bnd[a][1],v);}
-          const [bx,by,bz]=bnd, length=bz[1]-bz[0], h=by[1]-by[0], w=bx[1]-bx[0];
-          const R=Math.max(.18,Math.min(.30,h*.145)), cy=by[0]+R*2.05, xs=w*.34;
-          const add=(mat,geo)=>{geo.computeVertexNormals();const P=geo.getAttribute('position'),N=geo.getAttribute('normal'),X=geo.index;const g=groups[[mat,0,0]]||=( {name:mat,wheel:0,light:0,map:new Map(),p:[],n:[],x:[]} );const base=g.p.length/3;for(let i=0;i<P.count;i++){g.p.push(P.getX(i),P.getY(i),P.getZ(i));g.n.push(N.getX(i),N.getY(i),N.getZ(i));}for(let i=0;i<X.count;i++)g.x.push(base+X.getX(i));};
-          for(const z of [bz[0]+length*.23,bz[0]+length*.77])for(const side of [-1,1]){const x=side*xs;const t=new THREE.TorusGeometry(R*.82,R*.16,24,48);t.rotateY(Math.PI/2);t.translate(x,cy,z);add('tire',t);const rim=new THREE.CylinderGeometry(R*.66,R*.66,.075,40);rim.rotateZ(Math.PI/2);rim.translate(x+side*.025,cy,z);add('rim_second',rim);const hub=new THREE.CylinderGeometry(R*.12,R*.12,.085,32);hub.rotateZ(Math.PI/2);hub.translate(x+side*.07,cy,z);add('chrome',hub);}
-          console.log('Wheel placement v2: raised into arch zone; bounds and centers',JSON.stringify(bnd));
-          """
-          s=s.replace(key,key+'\n'+code,1)
+          p=Path('tools/convert_car.mjs'); s=p.read_text()
+          old="const pp = [], nn = []; let lo=[9,9,9], hi=[-9,-9,-9]"
+          new="""const pp = [], nn = []; let lo=[9,9,9], hi=[-9,-9,-9];
+              // glTF normals require inverse-transpose of the composed world matrix.
+              const A=[m[0],m[1],m[2],m[4],m[5],m[6],m[8],m[9],m[10]];
+              const det=A[0]*(A[4]*A[8]-A[5]*A[7])-A[1]*(A[3]*A[8]-A[5]*A[6])+A[2]*(A[3]*A[7]-A[4]*A[6]);
+              const invT= Math.abs(det)>1e-12 ? [(A[4]*A[8]-A[5]*A[7])/det,(A[5]*A[6]-A[3]*A[8])/det,(A[3]*A[7]-A[4]*A[6])/det,(A[2]*A[7]-A[1]*A[8])/det,(A[0]*A[8]-A[2]*A[6])/det,(A[1]*A[6]-A[0]*A[7])/det,(A[1]*A[5]-A[2]*A[4])/det,(A[2]*A[3]-A[0]*A[5])/det,(A[0]*A[4]-A[1]*A[3])/det] : A;"""
+          if old not in s: raise SystemExit('Normal transform insertion point not found')
+          s=s.replace(old,new,1)
+          old2="const q = tf(P,k,1), r = tf(N,k,0), l = Math.hypot(...r)||1; pp.push(q); nn.push(r.map(v=>v/l));"
+          new2="const q = tf(P,k,1), nx=N[k],ny=N[k+1],nz=N[k+2], r=[invT[0]*nx+invT[1]*ny+invT[2]*nz,invT[3]*nx+invT[4]*ny+invT[5]*nz,invT[6]*nx+invT[7]*ny+invT[8]*nz], l=Math.hypot(...r)||1; pp.push(q); nn.push([r[2]/l,r[1]/l,-r[0]/l]);"
+          if old2 not in s: raise SystemExit('Normal transform replacement point not found')
+          s=s.replace(old2,new2,1)
           p.write_text(s)
           PY
           node --check tools/convert_car.mjs
