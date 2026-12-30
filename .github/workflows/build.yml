@@ -28,21 +28,6 @@ jobs:
           manifest.write_text(s)
           conv = root / 'tools/convert_car.mjs'
           t = conv.read_text()
-          # Skip non-triangle edge/line primitives; they cause floating outlines and detached details.
-          old_loop = 'for (const p of j.meshes[n.mesh].primitives) { let name = j.materials[p.material].name'
-          new_loop = 'for (const p of j.meshes[n.mesh].primitives) { if ((p.mode ?? 4) != 4) continue; let name = j.materials[p.material].name'
-          if old_loop not in t: raise SystemExit('Primitive loop not found')
-          t = t.replace(old_loop, new_loop, 1)
-          # The imported body shell's source material is material/material_11; map it to the launcher paint.
-          old_name = "let name = j.materials[p.material].name"
-          new_name = "let name = j.materials[p.material].name; if (['material','material_11','nodmg1'].includes(name)) name = 'carpaint'"
-          if old_name not in t: raise SystemExit('Material mapping point not found')
-          t = t.replace(old_name, new_name, 1)
-          # Preserve the body and glazing detail instead of aggressively collapsing it with a 5cm simplification tolerance.
-          old_err = "const err = HI ? c[6]*.4 : c[6], cap = HI ? 5 : 1"
-          new_err = "const err = ['carpaint','windowglass','clearglass'].includes(g.name) ? (HI ? .0008 : .0018) : (HI ? c[6]*.4 : c[6]), cap = HI ? 5 : 1"
-          if old_err not in t: raise SystemExit('Simplification tolerance point not found')
-          t = t.replace(old_err, new_err, 1)
           # Remove all plate geometry from the imported GLB; user confirms model has no plates.
           old_mesh = "for (const p of j.meshes) for (const prim of p.primitives) {"
           new_mesh = "for (const p of j.meshes) for (const prim of p.primitives) { if (/plate|license|number.?plate|kennzeichen/i.test((j.materials[prim.material]?.name || '') + ' ' + (p.name || ''))) continue;"
