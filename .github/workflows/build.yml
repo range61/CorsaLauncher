@@ -54,7 +54,9 @@ jobs:
           t = t.replace(paint_old, paint_new, 1)
           print('Converter carpaint fixed to dark navy blue.')
           conv.write_text(t)
-          print('Saved converter with direct deep navy carpaint; leaving original GLB materials and renderer lighting intact.')
+          # Improve dark navy saturation without changing the source GLB geometry.
+          # The renderer uses this fixed carpaint entry for the car body.
+          print('Applied rich navy carpaint and kept original source geometry.')
           PY
       - name: Validate converter and GLB
         run: |
