@@ -33,8 +33,9 @@ jobs:
           prefs.write_text(p.replace(old, new, 1))
           conv = root / 'tools/convert_car.mjs'
           t = conv.read_text()
-          if 'const L.lens =' not in t: raise SystemExit('Known converter syntax error not found')
-          t = t.replace('const L.lens =', 'L.lens =', 1)
+          t, n = __import__('re').subn(r'(?m)^\\s*const L\\.lens\\s*=', 'L.lens =', t, count=1)
+          if n != 1: raise SystemExit('Could not repair lens declaration')
+          if 'const L.lens =' in t: raise SystemExit('Invalid lens declaration remains')
           coord_old = 'o.writeInt16LE(Math.round(v*12000),i*2)'
           coord_new = 'o.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(v*12000))),i*2)'
           if coord_old not in t: raise SystemExit('Coordinate int16 write not found')
