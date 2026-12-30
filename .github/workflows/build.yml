@@ -105,6 +105,35 @@ jobs:
           s=s.replace(old2,new2,1)
           p.write_text(s)
           PY
+          # Model's lowest GLB point is about -0.308 m; raise the entire mesh so tire bottoms sit on the renderer's y=0 ground.
+          python3 <<'PY'
+          from pathlib import Path
+          p=Path('tools/convert_car.mjs'); s=p.read_text()
+          old='return [r[2], r[1], -r[0]]'
+          new='return [r[2], r[1] + .308, -r[0]]'
+          if old not in s: raise SystemExit('GLB axis conversion line not found')
+          s=s.replace(old,new,1)
+          # Use real wheel/tire submesh material assignments from the GLB hierarchy, not synthetic wheel geometry.
+          old="for (const p of j.meshes[n.mesh].primitives) { let name = j.materials[p.material].name\n    name = MAP[name] || MAP[name.replace(/-material$/, '')] || name"
+          new="""for (const p of j.meshes[n.mesh].primitives) { let name = j.materials[p.material].name
+            const ancestors=[]; for (let k=ni;k!=null;k=parent[k]) ancestors.push(j.nodes[k].name||'')
+            const inWheel=ancestors.some(x=>x==='corsad_wheel'), inTire=ancestors.some(x=>x==='tire')
+            name = MAP[name] || MAP[name.replace(/-material$/, '')] || name
+            if (inTire) name='tire'; else if (inWheel) name=(name==='chrome'?'chrome':'rim_second')"""
+          if old not in s: raise SystemExit('GLB material/node mapping line not found')
+          s=s.replace(old,new,1); p.write_text(s)
+          # Keep separately rendered front/rear plate aligned with the whole model's ground correction.
+          c=Path('app/src/main/java/com/i20/launcher/CarView.kt'); t=c.read_text()
+          old='2.013f,.421f,.26f,0f,1f, 2.013f,.421f,-.26f,1f,1f, 2.013f,.531f,.26f,0f,0f, 2.013f,.531f,-.26f,1f,0f,'
+          new='2.013f,.729f,.26f,0f,1f, 2.013f,.729f,-.26f,1f,1f, 2.013f,.839f,.26f,0f,0f, 2.013f,.839f,-.26f,1f,0f,'
+          if old not in t: raise SystemExit('Front plate vertex block not found')
+          t=t.replace(old,new,1)
+          old='-2.009f,.459f,-.26f,0f,1f, -2.009f,.459f,.26f,1f,1f, -1.983f,.568f,-.26f,0f,0f, -1.983f,.568f,.26f,1f,0f'
+          new='-2.009f,.767f,-.26f,0f,1f, -2.009f,.767f,.26f,1f,1f, -1.983f,.876f,-.26f,0f,0f, -1.983f,.876f,.26f,1f,0f'
+          if old not in t: raise SystemExit('Rear plate vertex block not found')
+          c.write_text(t.replace(old,new,1))
+          print('Applied: model ground offset +0.308 m; GLB-native wheel/rim/tire materials; plate follows model offset')
+          PY
           node --check tools/convert_car.mjs
 
       - name: Debug converter source and GLB structure
