@@ -28,6 +28,11 @@ jobs:
           manifest.write_text(s)
           conv = root / 'tools/convert_car.mjs'
           t = conv.read_text()
+          # Remove all plate geometry from the imported GLB; user confirms model has no plates.
+          old_mesh = "for (const p of j.meshes) for (const prim of p.primitives) {"
+          new_mesh = "for (const p of j.meshes) for (const prim of p.primitives) { if (/plate|license|number.?plate|kennzeichen/i.test((j.materials[prim.material]?.name || '') + ' ' + (p.name || ''))) continue;"
+          if old_mesh not in t: raise SystemExit('Primitive loop insertion point not found')
+          t = t.replace(old_mesh, new_mesh, 1)
           # Map the GLB's actual body-shell materials to the launcher carpaint shader.
           old_mat = "let name = j.materials[p.material].name"
           new_mat = "let name = j.materials[p.material].name; if (['material','material_11','nodmg1','edge_color000255','edge_color505050255','edge_color51102204255','edge_color128128128255','edge_color153153153255','Matte__FF4'].includes(name)) name = 'carpaint'"
