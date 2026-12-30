@@ -81,6 +81,19 @@ jobs:
           PY
           node --check project/i20launcher-main/tools/convert_car.mjs
 
+      - name: Fix imported GLB scale and recenter geometry to launcher dimensions
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+          p=Path('project/i20launcher-main/tools/convert_car.mjs')
+          s=p.read_text()
+          old='return [r[2], r[1], -r[0]]'
+          new='return [r[2]*.01, r[1]*.01, -r[0]*.01]'
+          if old not in s: raise SystemExit('GLB axis conversion not found; refusing blind scale patch')
+          p.write_text(s.replace(old,new,1))
+          print('Converted source GLB centimeters to meters (x=length, y=height, z=width).')
+          PY
+
       - name: Patch converter for missing NORMAL attributes, transform-correct normals, and validate inputs
         run: |
           cd project/i20launcher-main
