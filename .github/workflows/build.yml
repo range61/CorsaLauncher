@@ -34,7 +34,7 @@ jobs:
           conv = root / 'tools/convert_car.mjs'
           t = conv.read_text()
           if 'const L.lens =' not in t: raise SystemExit('Known converter syntax error not found')
-          t = t.replace('const L.lens =', 'const lens =', 1).replace('L.housing =', 'housing =', 1)
+          t = t.replace('const L.lens =', 'L.lens =', 1)
           coord_old = 'o.writeInt16LE(Math.round(v*12000),i*2)'
           coord_new = 'o.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(v*12000))),i*2)'
           if coord_old not in t: raise SystemExit('Coordinate int16 write not found')
