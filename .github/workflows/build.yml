@@ -35,6 +35,10 @@ jobs:
           t = conv.read_text()
           if 'const L.lens =' not in t: raise SystemExit('Known converter syntax error not found')
           t = t.replace('const L.lens =', 'L.lens =', 1)
+          old_group = 'for (const g of Object.values(groups)) { const c = L[g.name]'
+          new_group = 'for (const g of Object.values(groups)) { const c = L[g.name] || L.material'
+          if old_group not in t: raise SystemExit('Material fallback insertion point not found')
+          t = t.replace(old_group, new_group, 1)
           conv.write_text(t)
           print('Fixed invalid const property assignment in converter.')
           PY
