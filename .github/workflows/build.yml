@@ -52,8 +52,25 @@ jobs:
           paint_new = 'carpaint:[.055,.12,.42,.58,1,0,.0006]'
           if paint_old not in t: raise SystemExit('Hard-coded white carpaint entry not found')
           t = t.replace(paint_old, paint_new, 1)
+          old_norm = 'const P = acc(p.attributes.POSITION, Float32Array, 3), N = acc(p.attributes.NORMAL, Float32Array, 3), X = acc(p.indices, Uint32Array, 1)'
+          new_norm = '''const P = acc(p.attributes.POSITION, Float32Array, 3), X = acc(p.indices, Uint32Array, 1)
+    let N
+    if (p.attributes.NORMAL != null) N = acc(p.attributes.NORMAL, Float32Array, 3)
+    else {
+      N = new Float32Array(P.length)
+      for (let k = 0; k < X.length; k += 3) {
+        const a=X[k]*3, b=X[k+1]*3, c=X[k+2]*3
+        const ux=P[b]-P[a], uy=P[b+1]-P[a+1], uz=P[b+2]-P[a+2]
+        const vx=P[c]-P[a], vy=P[c+1]-P[a+1], vz=P[c+2]-P[a+2]
+        const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx
+        for (const q of [a,b,c]) { N[q]+=nx; N[q+1]+=ny; N[q+2]+=nz }
+      }
+      for (let k=0;k<N.length;k+=3) { const l=Math.hypot(N[k],N[k+1],N[k+2])||1; N[k]/=l; N[k+1]/=l; N[k+2]/=l }
+    }'''
+          if old_norm not in t: raise SystemExit('Position/normal/index accessor line not found')
+          t = t.replace(old_norm, new_norm, 1)
           conv.write_text(t)
-          print('Applied navy carpaint.')
+          print('Applied navy carpaint and missing-normal generation.')
           PY
       - name: Validate converter and GLB
         run: |
