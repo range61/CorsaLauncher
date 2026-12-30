@@ -49,7 +49,7 @@ jobs:
           if old_group not in t: raise SystemExit('Material fallback insertion point not found')
           t = t.replace(old_group, new_group, 1)
           paint_old = 'carpaint:[.95,.955,.965,1,1,0,.0006]'
-          paint_new = 'carpaint:[.035,.075,.28,.95,1,0,.0006]'
+          paint_new = 'carpaint:[.055,.12,.42,.58,1,0,.0006]'
           if paint_old not in t: raise SystemExit('Hard-coded white carpaint entry not found')
           t = t.replace(paint_old, paint_new, 1)
           print('Converter carpaint fixed to dark navy blue.')
