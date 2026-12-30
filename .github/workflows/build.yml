@@ -14,6 +14,7 @@ jobs:
       - name: Extract project ZIP
         run: |
           unzip -o CorsaLauncher-Corsa-clean-source.zip -d project
+          cp opel_corsa_d_opc_2010.glb project/i20launcher-main/opel_corsa_d_opc_2010.glb
       - name: Fix app label, default plate, and converter syntax
         run: |
           python3 <<'PY'
@@ -41,7 +42,6 @@ jobs:
           coord_new = 'o.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(v*12000))),i*2)'
           if coord_old not in t: raise SystemExit('Coordinate int16 write not found')
           t = t.replace(coord_old, coord_new, 1)
-          # Adjust old hard-coded model lift using direct source-string replacement.
           if '(r[1]+140)*.01' in t: t = t.replace('(r[1]+140)*.01','(r[1]+25)*.01',1)
           elif '(r[1] + 140) * .01' in t: t = t.replace('(r[1] + 140) * .01','(r[1] + 25) * .01',1)
           old_group = 'for (const g of Object.values(groups)) { const c = L[g.name]'
@@ -52,23 +52,20 @@ jobs:
           paint_new = 'carpaint:[.055,.12,.42,.58,1,0,.0006]'
           if paint_old not in t: raise SystemExit('Hard-coded white carpaint entry not found')
           t = t.replace(paint_old, paint_new, 1)
-          print('Converter carpaint fixed to dark navy blue.')
           conv.write_text(t)
-          # Improve dark navy saturation without changing the source GLB geometry.
-          # The renderer uses this fixed carpaint entry for the car body.
-          print('Applied rich navy carpaint and kept original source geometry.')
+          print('Applied navy carpaint.')
           PY
       - name: Validate converter and GLB
         run: |
           cd project/i20launcher-main
           node --check tools/convert_car.mjs
-          test -s opel_corsa_5door_2011_remake.glb
-      - name: Convert Corsa GLB to launcher mesh files
+          test -s opel_corsa_d_opc_2010.glb
+      - name: Convert uploaded Opel Corsa OPC GLB to launcher mesh files
         run: |
           cd project/i20launcher-main
           npm install --no-save meshoptimizer three three-mesh-bvh
-          node tools/convert_car.mjs opel_corsa_5door_2011_remake.glb app/src/main/assets/car_hi.bin $PWD/node_modules hi
-          node tools/convert_car.mjs opel_corsa_5door_2011_remake.glb app/src/main/assets/car_lo.bin $PWD/node_modules lo
+          node tools/convert_car.mjs opel_corsa_d_opc_2010.glb app/src/main/assets/car_hi.bin $PWD/node_modules hi
+          node tools/convert_car.mjs opel_corsa_d_opc_2010.glb app/src/main/assets/car_lo.bin $PWD/node_modules lo
           test -s app/src/main/assets/car_hi.bin
           test -s app/src/main/assets/car_lo.bin
           ls -lh app/src/main/assets/car_hi.bin app/src/main/assets/car_lo.bin
