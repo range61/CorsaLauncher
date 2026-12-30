@@ -87,11 +87,11 @@ jobs:
           from pathlib import Path
           p=Path('project/i20launcher-main/tools/convert_car.mjs')
           s=p.read_text()
-          old='return [r[2], r[1], -r[0]]'
-          new='return [r[2]*.01, r[1]*.01, -r[0]*.01]'
-          if old not in s: raise SystemExit('GLB axis conversion not found; refusing blind scale patch')
+          old='return [r[2], r[1] + .308, -r[0]]'
+          new='return [r[2]*.01, (r[1] + 30.8)*.01, -r[0]*.01]'
+          if old not in s: raise SystemExit('Expected current axis+ground transform not found; refusing blind patch')
           p.write_text(s.replace(old,new,1))
-          print('Converted source GLB centimeters to meters (x=length, y=height, z=width).')
+          print('Converted GLB centimeters to meters and preserved ground offset.')
           PY
 
       - name: Patch converter for missing NORMAL attributes, transform-correct normals, and validate inputs
