@@ -39,12 +39,27 @@ jobs:
           coord_new = 'o.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(v*12000))),i*2)'
           if coord_old not in t: raise SystemExit('Coordinate int16 write not found')
           t = t.replace(coord_old, coord_new, 1)
-          # Recolor Corsa body materials to deep navy; keep glass, tires, lights intact.
-          t, n = re.subn(r'carpaint:\\[[^\\]]+\\]', 'carpaint:[.035,.075,.25,1,1,0,.0006]', t, count=1)
-          if n != 1: raise SystemExit('Carpaint material not found')
-          # Lower the model from the current floating position; tune from screenshot.
-          t, n = re.subn(r'\\(r\\[1\\]\\+140\\)\\*\\.01', '(r[1]+25)*.01', t, count=1)
-          if n != 1: raise SystemExit('Fixed vertical model offset not found')
+          # Recolor GLB paint material to dark navy by editing its glTF JSON chunk.
+          import struct, json
+          glb = root / 'opel_corsa_5door_2011_remake.glb'
+          data = bytearray(glb.read_bytes())
+          if data[:4] != b'glTF': raise SystemExit('Invalid GLB header')
+          length, typ = struct.unpack_from('<II', data, 12)
+          if typ != 0x4E4F534A: raise SystemExit('GLB JSON chunk missing')
+          doc = json.loads(data[20:20+length].decode('utf-8').rstrip(' \\x00'))
+          for mat in doc.get('materials', []):
+              name = mat.get('name','').lower()
+              if any(word in name for word in ('paint','body','car','opel')):
+                  mat.setdefault('pbrMetallicRoughness', {})['baseColorFactor'] = [0.035,0.075,0.25,1.0]
+          raw = json.dumps(doc,separators=(',',':')).encode()
+          raw += b' ' * ((4-len(raw)%4)%4)
+          data[20:20+length] = raw
+          struct.pack_into('<I',data,12,len(raw))
+          struct.pack_into('<I',data,8,len(data)+len(raw)-length)
+          glb.write_bytes(data)
+          # Adjust old hard-coded model lift using direct source-string replacement.
+          if '(r[1]+140)*.01' in t: t = t.replace('(r[1]+140)*.01','(r[1]+25)*.01',1)
+          elif '(r[1] + 140) * .01' in t: t = t.replace('(r[1] + 140) * .01','(r[1] + 25) * .01',1)
           old_group = 'for (const g of Object.values(groups)) { const c = L[g.name]'
           new_group = 'for (const g of Object.values(groups)) { const c = L[g.name] || L.material'
           if old_group not in t: raise SystemExit('Material fallback insertion point not found')
