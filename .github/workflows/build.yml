@@ -81,8 +81,8 @@ jobs:
           if paint_old not in t: raise SystemExit('Hard-coded white carpaint entry not found')
           t = t.replace(paint_old, paint_new, 1)
           print('Converter carpaint fixed to dark navy blue.')
-          # Converter paint has already been updated above; avoid a second replacement check.\n          conv.write_text(t)
-          print('Fixed converter syntax and baked dark navy paint into mesh output.')
+          conv.write_text(t)
+          print('Saved converter fixes; lens declaration repaired and navy paint set.')
           PY
       - name: Validate converter and GLB
         run: |
