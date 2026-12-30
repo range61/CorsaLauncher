@@ -18,7 +18,7 @@ jobs:
           echo "Project files extracted:"
           find project -maxdepth 3 -type f | head -80
 
-      - name: Set app label and output APK filename
+      - name: Set app label and default plate
         run: |
           python3 <<'PY'
           from pathlib import Path
@@ -30,106 +30,33 @@ jobs:
           if n != 1:
               raise SystemExit('Main application label not found exactly once in AndroidManifest.xml')
           manifest.write_text(s)
-          print('Launcher label set to Corsa Launcher in AndroidManifest.xml')
-          PY
-
-      - name: Fix model simplification artifacts, set default plate, and app label
-        run: |
-          python3 <<'PY'
-          from pathlib import Path
-          root = Path('project/i20launcher-main')
-          conv = root / 'tools/convert_car.mjs'
-          t = conv.read_text()
-          old = "const err = HI ? c[6]*.4 : c[6], cap = HI ? 5 : 1"
-          new = "const err = HI ? c[6]*.12 : c[6]*.22, cap = HI ? 10 : 3"
-          if old not in t: raise SystemExit('Simplifier settings not found; refusing blind patch')
-          t = t.replace(old, new, 1)
-          sloppy = "  if (!['carpaint','windowglass'].includes(g.name) && r.length > 60000*cap) [r] = S.simplifySloppy(r, p, 3, null, 48000*cap, .02)"
-          if sloppy not in t: raise SystemExit('Sloppy simplifier line not found')
-          t = t.replace(sloppy, "  // Keep high-detail body, bumper and wheel meshes intact; sloppy simplification caused visible tearing.", 1)
-          conv.write_text(t)
           prefs = root / 'app/src/main/java/com/i20/launcher/Prefs.kt'
           p = prefs.read_text()
           old = 'var plate: String get() = p.getString("plate", "")!!; set(v) = p.edit().putString("plate", v).apply()'
           new = 'var plate: String get() = p.getString("plate", "34JV8784")!!; set(v) = p.edit().putString("plate", v).apply()'
-          if old not in p: raise SystemExit('Plate preference declaration not found')
+          if old not in p:
+              raise SystemExit('Plate preference declaration not found')
           prefs.write_text(p.replace(old, new, 1))
-          print('Patched: gentler simplification, no sloppy decimation, default plate 34JV8784; app label was set in the prior workflow step')
+          print('Set Corsa Launcher app label and default plate.')
           PY
-          # Avoid signed 16-bit coordinate overflow on imported GLB outlier vertices.
-          python3 <<'PY'
-          from pathlib import Path
-          p=Path('project/i20launcher-main/tools/convert_car.mjs')
-          s=p.read_text()
-          old='o.writeInt16LE(Math.round(v*12000),i*2)'
-          new='o.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(v*12000))),i*2)'
-          if old not in s: raise SystemExit('16-bit coordinate write not found')
-          p.write_text(s.replace(old,new,1))
-          print('Patched signed 16-bit coordinate overflow guard.')
-          PY
-          node --check project/i20launcher-main/tools/convert_car.mjs
 
-      - name: Validate converter after model transforms
+      - name: Validate Corsa converter and model
         run: |
           cd project/i20launcher-main
           node --check tools/convert_car.mjs
-          echo "Earlier transform step already applied scale and ground correction; skip duplicate patch."
-      - name: Debug converter source and GLB structure
-        run: |
-          unzip -p i20launcher-corsa-github-actions.zip i20launcher-main/tools/convert_car.mjs
-          unzip -p i20launcher-corsa-github-actions.zip i20launcher-main/package.json
-          unzip -p i20launcher-corsa-github-actions.zip i20launcher-main/app/src/main/java/com/i20/launcher/Meshes.kt
-          cd project/i20launcher-main
-          node --input-type=module <<'NODE'
-          import fs from 'fs';
-          const b=fs.readFileSync('opel_corsa_5door_2011_remake.glb');
-          const len=b.readUInt32LE(12); const j=JSON.parse(b.subarray(20,20+len));
-          console.log('GLB accessor count',j.accessors?.length,'bufferViews',j.bufferViews?.length,'meshes',j.meshes?.length);
-          for (const [mi,m] of (j.meshes||[]).entries()) for (const [pi,p] of (m.primitives||[]).entries()) {
-            console.log('primitive',mi,pi,'meshName',m.name,'material',p.material,'indices',p.indices,'attrs',JSON.stringify(p.attributes),'extensions',JSON.stringify(p.extensions));
-          }
-          console.log('accessors without bufferView',JSON.stringify((j.accessors||[]).map((a,i)=>a.bufferView==null?{i,...a}:null).filter(Boolean)));
-          console.log('materials',JSON.stringify((j.materials||[]).map((m,i)=>({i,name:m.name}))))
-          console.log('POSITION accessor bounds',JSON.stringify((j.accessors||[]).map((a,i)=>a.type==='VEC3'&&a.min&&a.max?{i,min:a.min,max:a.max}:null).filter(Boolean)));
-          console.log('Mesh names:',JSON.stringify((j.meshes||[]).map((m,i)=>({i,name:m.name,prims:m.primitives?.length}))))
-          NODE
-      - name: Export model geometry diagnostics for wheel alignment
-        run: |
-          cd project/i20launcher-main
-          node --input-type=module <<'NODE'
-          import fs from 'fs';
-          const b=fs.readFileSync('tools/models/opel_corsa_d.glb');
-          const len=b.readUInt32LE(12), j=JSON.parse(b.subarray(20,20+len));
-          const report={nodes:(j.nodes||[]).map((n,i)=>({i,name:n.name,mesh:n.mesh,translation:n.translation,rotation:n.rotation,scale:n.scale,children:n.children})),
-            meshes:(j.meshes||[]).map((m,i)=>({i,name:m.name,primitives:(m.primitives||[]).map(p=>({material:j.materials?.[p.material]?.name,indexCount:j.accessors?.[p.indices]?.count,positionAccessor:p.attributes?.POSITION,positionBounds:j.accessors?.[p.attributes?.POSITION]?.min&&j.accessors?.[p.attributes?.POSITION]?.max?{min:j.accessors[p.attributes.POSITION].min,max:j.accessors[p.attributes.POSITION].max}:null}))})),
-            materials:(j.materials||[]).map((m,i)=>({i,name:m.name,alphaMode:m.alphaMode})),
-            scenes:j.scenes,scene:j.scene};
-          fs.writeFileSync('corsa-model-diagnostics.json',JSON.stringify(report,null,2));
-          console.log('Saved model hierarchy/material/bounds diagnostic report');
-          NODE
-          cat corsa-model-diagnostics.json
-
-      - name: Upload model diagnostic report
-        uses: actions/upload-artifact@v4
-        with:
-          name: corsa-model-diagnostics
-          path: project/i20launcher-main/corsa-model-diagnostics.json
-          retention-days: 7
+          test -s opel_corsa_5door_2011_remake.glb
+          echo "Using clean source ZIP's root Opel Corsa GLB and converter."
 
       - name: Convert Opel Corsa GLB into launcher mesh assets
         run: |
           cd project/i20launcher-main
           npm install --no-save meshoptimizer three three-mesh-bvh
-          mkdir -p app/src/main/assets
-          node tools/convert_car.mjs tools/models/opel_corsa_d.glb app/src/main/assets/car_hi.bin ../node_modules hi
-          node tools/convert_car.mjs tools/models/opel_corsa_d.glb app/src/main/assets/car_lo.bin ../node_modules lo
+          node tools/convert_car.mjs opel_corsa_5door_2011_remake.glb app/src/main/assets/car_hi.bin node_modules hi
+          node tools/convert_car.mjs opel_corsa_5door_2011_remake.glb app/src/main/assets/car_lo.bin node_modules lo
           test -s app/src/main/assets/car_hi.bin
           test -s app/src/main/assets/car_lo.bin
           ls -lh app/src/main/assets/car_hi.bin app/src/main/assets/car_lo.bin
 
-      - name: Inspect plate rendering and car transform source
-        run: |
-          grep -Rni -E 'plate|license|number.?plate' project/i20launcher-main/app/src/main/java/com/i20/launcher || true
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
@@ -145,31 +72,11 @@ jobs:
         run: |
           sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Locate Gradle project
-        run: |
-          ROOT="$(find project -name gradlew -type f -print -quit)"
-          if [ -z "$ROOT" ]; then
-            ROOT="$(find project \( -name settings.gradle -o -name settings.gradle.kts \) -type f -print -quit)"
-            if [ -z "$ROOT" ]; then
-              echo "No Gradle project (gradlew/settings.gradle) found inside ZIP."
-              exit 1
-            fi
-            ROOT="$(dirname "$ROOT")"
-          else
-            ROOT="$(dirname "$ROOT")"
-          fi
-          echo "PROJECT_ROOT=$ROOT" >> "$GITHUB_ENV"
-          echo "Gradle project root: $ROOT"
-
       - name: Build debug APK
         run: |
-          cd "$PROJECT_ROOT"
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug
-          else
-            gradle assembleDebug
-          fi
+          cd project/i20launcher-main
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
 
       - name: Rename APK to Corsa Launcher.apk
         run: |
