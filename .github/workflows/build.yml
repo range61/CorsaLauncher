@@ -56,18 +56,6 @@ jobs:
           prefs.write_text(p.replace(old, new, 1))
           print('Patched: gentler simplification, no sloppy decimation, default plate 34JV8784; app label was set in the prior workflow step')
           PY
-          # Map newly imported GLB material names to known renderer palettes; prevent undefined palette crash.
-          python3 <<'PY'
-          from pathlib import Path
-          p=Path('project/i20launcher-main/tools/convert_car.mjs')
-          s=p.read_text()
-          old="name = MAP[name] || MAP[name.replace(/-material$/, '')] || name"
-          new="""name = MAP[name] || MAP[name.replace(/-material$/, '')] || (name.toLowerCase().includes('tire') ? 'tire' : name.toLowerCase().includes('rubber') ? 'black' : name.toLowerCase().includes('glass') ? 'clearglass' : name.toLowerCase().includes('chrome') ? 'chrome' : 'material')
-          if (!L[name]) name='material'"""
-          if old not in s: raise SystemExit('Material mapping line not found')
-          p.write_text(s.replace(old,new,1))
-          print('Unknown GLB materials safely mapped to supported palette.')
-          PY
           # Avoid signed 16-bit coordinate overflow on imported GLB outlier vertices.
           python3 <<'PY'
           from pathlib import Path
