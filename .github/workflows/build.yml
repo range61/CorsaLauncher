@@ -35,6 +35,10 @@ jobs:
           t = conv.read_text()
           if 'const L.lens =' not in t: raise SystemExit('Known converter syntax error not found')
           t = t.replace('const L.lens =', 'L.lens =', 1)
+          coord_old = 'o.writeInt16LE(Math.round(v*12000),i*2)'
+          coord_new = 'o.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(v*12000))),i*2)'
+          if coord_old not in t: raise SystemExit('Coordinate int16 write not found')
+          t = t.replace(coord_old, coord_new, 1)
           old_group = 'for (const g of Object.values(groups)) { const c = L[g.name]'
           new_group = 'for (const g of Object.values(groups)) { const c = L[g.name] || L.material'
           if old_group not in t: raise SystemExit('Material fallback insertion point not found')
