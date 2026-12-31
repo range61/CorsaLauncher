@@ -57,6 +57,44 @@ jobs:
           npm install --no-save meshoptimizer three three-mesh-bvh
           MODEL="$GITHUB_WORKSPACE/opel_corsa_d_opc_2010.glb"
           test -f "$MODEL"
+          python3 - "$MODEL" <<'PY'
+          import json, struct, sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          b=p.read_bytes()
+          if b[:4] != b'glTF':
+              raise SystemExit('Input is not a GLB file')
+          length=struct.unpack_from('<I',b,8)[0]
+          off=12
+          chunks=[]
+          doc=None
+          while off < length:
+              n,typ=struct.unpack_from('<II',b,off)
+              data=b[off+8:off+8+n]
+              chunks.append((typ,data))
+              if typ == 0x4E4F534A:
+                  doc=json.loads(data.decode('utf-8').rstrip(' \\0'))
+              off += 8+n
+          if doc is None:
+              raise SystemExit('GLB JSON chunk not found')
+          mats=doc.get('materials',[])
+          for m in mats:
+              m['name']='carpaint'
+              m.pop('baseColorTexture',None)
+              pmr=m.setdefault('pbrMetallicRoughness',{})
+              pmr['baseColorFactor']=[0.10,0.25,0.62,1.0]
+              pmr['metallicFactor']=0.12
+              pmr['roughnessFactor']=0.48
+          raw=json.dumps(doc,separators=(',',':')).encode()
+          raw += b' ' * ((4-len(raw)%4)%4)
+          chunks=[(typ,raw if typ==0x4E4F534A else data) for typ,data in chunks]
+          total=12+sum(8+len(data) for _,data in chunks)
+          out=bytearray(struct.pack('<4sII',b'glTF',2,total))
+          for typ,data in chunks:
+              out+=struct.pack('<II',len(data),typ)+data
+          p.write_bytes(out)
+          print(f'Forced {len(mats)} GLB materials to navy blue carpaint')
+          PY
           node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_hi.bin "$PWD/node_modules" hi
           node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_lo.bin "$PWD/node_modules" lo
           sha256sum app/src/main/assets/car_hi.bin app/src/main/assets/car_lo.bin
