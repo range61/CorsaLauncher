@@ -29,7 +29,6 @@ jobs:
           PROJECT_DIR="$(dirname "$GRADLEW")"
           echo "Project: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Archive contents include:"
           find "$PROJECT_DIR/app/src/main/assets" -maxdepth 1 -type f -printf '%f\n' || true
 
       - name: Set up Java 17
@@ -46,7 +45,6 @@ jobs:
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Convert Opel Corsa GLB into launcher car assets
@@ -54,8 +52,9 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          MODEL="$(find .. -type f -name 'opel_corsa_5door_2011_remake.glb' -o -name 'opel_corsa_d_opc_2010.glb' | head -n 1)"
-          test -n "$MODEL" || { echo "Opel Corsa GLB model missing"; exit 1; }
+          MODEL="$GITHUB_WORKSPACE/opel_corsa_d_opc_2010.glb"
+          test -f "$MODEL" || { echo "Opel Corsa GLB missing at $MODEL"; exit 1; }
+          test -f tools/convert_car.mjs || { echo "Model converter missing from source archive"; exit 1; }
           npm install --no-save meshoptimizer three three-mesh-bvh
           node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_hi.bin "$PWD/node_modules" hi
           node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_lo.bin "$PWD/node_modules" lo
@@ -73,7 +72,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: corsa-launcher-correct-source-apk
+          name: corsa-launcher-model-converted-apk
           path: 'source/**/build/outputs/apk/debug/*.apk'
           if-no-files-found: error
           retention-days: 7
