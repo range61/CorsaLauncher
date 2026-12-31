@@ -47,7 +47,7 @@ jobs:
           p=Path('tools/convert_car.mjs')
           s=p.read_text()
           s=s.replace('let name = j.materials[p.material].name', 'let name = j.materials[p.material]?.name || "material"')
-          s=s.replace('const c = L[g.name]', 'const c = L[g.name] || L.carpaint || L.material')
+          s=s.replace('const c = L[g.name]', 'const c = L[g.name] || [0.08,0.22,0.55,1,1,0,.0006]')
           s=re.sub(r'carpaint:\\[[^\\]]+\\]', 'carpaint:[.22,.42,.78,1,1,0,.0006]', s)
           s=s.replace('return [r[2], r[1], -r[0]]', 'return [(r[2]-70.6)*.02, (r[1]-.46)*.02, (r[0]-15.24)*.02]')
           s=s.replace('Math.round(v*12000)', 'Math.max(-32768, Math.min(32767, Math.round(v*12000)))')
