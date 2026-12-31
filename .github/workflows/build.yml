@@ -47,7 +47,7 @@ jobs:
           s=p.read_text()
           s=s.replace('let name = j.materials[p.material].name', 'let name = j.materials[p.material]?.name || "material"')
           s=s.replace('const c = L[g.name]', 'const c = L[g.name] || L.material')
-          s=s.replace('carpaint:[.95,.955,.965,1,1,0,.0006]', 'carpaint:[.12,.28,.52,1,1,0,.0006]')
+          s=s.replace('carpaint:[.95,.955,.965,1,1,0,.0006]', 'carpaint:[.22,.42,.78,1,1,0,.0006]')
           s=s.replace('return [r[2], r[1], -r[0]]', 'return [(r[2]-70.6)*.02, (r[1]-.46)*.02, (r[0]-15.24)*.02]')
           s=s.replace('Math.round(v*12000)', 'Math.max(-32768, Math.min(32767, Math.round(v*12000)))')
           s=s.replace('const P = acc(p.attributes.POSITION, Float32Array, 3), N = acc(p.attributes.NORMAL, Float32Array, 3), X = acc(p.indices, Uint32Array, 1)', 'if (p.attributes.POSITION == null) continue; const P = acc(p.attributes.POSITION, Float32Array, 3), X = p.indices != null ? acc(p.indices, Uint32Array, 1) : Uint32Array.from({length:P.length/3}, (_,i)=>i); let N = p.attributes.NORMAL != null ? acc(p.attributes.NORMAL, Float32Array, 3) : new Float32Array(P.length)')
