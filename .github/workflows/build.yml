@@ -69,6 +69,9 @@ jobs:
           if old2 in s: s=s.replace(old2,new2)
           # Always use a neutral fallback when a GLB material name is not in the converter palette.
           s=s.replace('const c = L[g.name]', 'const c = L[g.name] || L.material')
+          # Keep output chunks under uint16 index limit and avoid reusing chunks with a reset remap.
+          s=s.replace('const fresh = () => { ch = chunks.find(q=>q.blend===blend && q.v.length < 60000) ; if (!ch) chunks.push(ch={blend,v:[],x:[]}); remap = new Map() }', 'const fresh = () => { ch = {blend,v:[],x:[]}; chunks.push(ch); remap = new Map() }')
+          s=s.replace('if (ch.v.length > 65000) fresh()', 'if (ch.v.length + 3 > 60000) fresh()')
           s=s.replace("carpaint:[.95,.955,.965,1,1,0,.0006]", "carpaint:[.06,.16,.37,1,1,0,.0006]")
           p.write_text(s)
           PY
