@@ -57,29 +57,25 @@ jobs:
           npm install --no-save meshoptimizer three three-mesh-bvh
           MODEL="$GITHUB_WORKSPACE/opel_corsa_d_opc_2010.glb"
           test -f "$MODEL"
-          # Recolor actual GLB body-paint material(s), retaining texture and other materials.
+          # Force the model's generic car body material to a visible navy shade.
           python3 - "$MODEL" <<'PY'
-          import json, re, struct, sys
+          import json, struct, sys
           from pathlib import Path
-          p=Path(sys.argv[1]); b=p.read_bytes()
-          if b[:4] != b'glTF': raise SystemExit('Not a GLB')
-          total=struct.unpack_from('<I',b,8)[0]; off=12; chunks=[]; doc=None
+          p=Path(sys.argv[1]); b=p.read_bytes(); total=struct.unpack_from('<I',b,8)[0]; off=12; chunks=[]; doc=None
           while off < total:
               n,typ=struct.unpack_from('<II',b,off); data=b[off+8:off+8+n]; chunks.append((typ,data))
               if typ==0x4E4F534A: doc=json.loads(data.decode().rstrip(' \\0'))
               off += 8+n
           if doc is None: raise SystemExit('GLB JSON missing')
-          matches=[]
-          for m in doc.get('materials',[]):
-              name=(m.get('name') or '').lower()
-              if re.search(r'body|car.?paint|paint|exterior| кузов',name):
-                  pmr=m.setdefault('pbrMetallicRoughness',{})
-                  pmr['baseColorFactor']=[0.10,0.27,0.62,1.0]
-                  pmr['metallicFactor']=0.18; pmr['roughnessFactor']=0.42
-                  matches.append(m.get('name','<unnamed>'))
-          print('GLB materials:', [m.get('name','<unnamed>') for m in doc.get('materials',[])])
-          print('Recolored body paint:',matches)
-          if not matches: raise SystemExit('No body/paint material found; stop rather than ship unchanged color')
+          mats=doc.get('materials',[])
+          # Model lists its primary shell as generic material; replace its color factor.
+          targets=[m for m in mats if (m.get('name') or '').lower() in ('material','material_11','color_008','color_009','matte__ff4')]
+          print('Applying navy to likely shell materials:',[m.get('name') for m in targets])
+          if not targets: raise SystemExit('Could not identify shell materials')
+          for m in targets:
+              pmr=m.setdefault('pbrMetallicRoughness',{})
+              pmr['baseColorFactor']=[0.035,0.16,0.42,1.0]
+              pmr['metallicFactor']=0.28; pmr['roughnessFactor']=0.38
           raw=json.dumps(doc,separators=(',',':')).encode(); raw+=b' '*((4-len(raw)%4)%4)
           chunks=[(typ,raw if typ==0x4E4F534A else data) for typ,data in chunks]
           size=12+sum(8+len(data) for _,data in chunks); out=bytearray(struct.pack('<4sII',b'glTF',2,size))
