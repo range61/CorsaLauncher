@@ -73,7 +73,7 @@ jobs:
           s=s.replace('const fresh = () => { ch = chunks.find(q=>q.blend===blend && q.v.length < 60000) ; if (!ch) chunks.push(ch={blend,v:[],x:[]}); remap = new Map() }', 'const fresh = () => { ch = {blend,v:[],x:[]}; chunks.push(ch); remap = new Map() }')
           s=s.replace('if (ch.v.length > 65000) fresh()', 'if (ch.v.length + 3 > 60000) fresh()')
           s=s.replace("carpaint:[.95,.955,.965,1,1,0,.0006]", "carpaint:[.06,.16,.37,1,1,0,.0006]")
-          p.write_text(s)
+          # Keep model coordinates representable by the launcher's signed 16-bit vertex format.\n          s=s.replace('return [r[2], r[1], -r[0]]', 'return [r[2] * .38, r[1] * .38, -r[0] * .38]')\n          p.write_text(s)
           PY
           npm install --no-save meshoptimizer three three-mesh-bvh
           node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_hi.bin "$PWD/node_modules" hi
