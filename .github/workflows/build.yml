@@ -49,6 +49,19 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Convert Opel Corsa GLB into launcher car assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          MODEL="$(find .. -type f -name 'opel_corsa_5door_2011_remake.glb' -o -name 'opel_corsa_d_opc_2010.glb' | head -n 1)"
+          test -n "$MODEL" || { echo "Opel Corsa GLB model missing"; exit 1; }
+          npm install --no-save meshoptimizer three three-mesh-bvh
+          node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_hi.bin "$PWD/node_modules" hi
+          node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_lo.bin "$PWD/node_modules" lo
+          echo "Converted model: $MODEL"
+          sha256sum app/src/main/assets/car_hi.bin app/src/main/assets/car_lo.bin
+
       - name: Build APK
         shell: bash
         run: |
