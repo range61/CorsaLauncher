@@ -1,10 +1,10 @@
 name: Clean Corsa Launcher APK Build
 
+# Legacy workflow kept for manual use only.
+# Push builds must go through build.yml, which explicitly selects the Corsa source
+# archive and runs the GLB conversion before packaging the APK.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -20,20 +20,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          ZIP="CorsaLauncher-yeni-model-entegre.zip"
+          test -f "$ZIP" || { echo "Missing Corsa source archive: $ZIP"; exit 1; }
           mkdir -p source
-          ZIP="$(find . -maxdepth 2 -type f \( -name '*source*.zip' -o -name '*launcher*.zip' \) | head -n 1)"
-          if [[ -z "$ZIP" ]]; then
-            echo "No Android source ZIP found in repository."
-            find . -maxdepth 2 -type f | sort | head -100
-            exit 1
-          fi
-          echo "Using source archive: $ZIP"
           unzip -q "$ZIP" -d source
           GRADLEW="$(find source -type f -name gradlew | head -n 1)"
-          if [[ -z "$GRADLEW" ]]; then
-            echo "No gradlew found after extracting archive."
-            exit 1
-          fi
+          test -n "$GRADLEW" || { echo "No gradlew found"; exit 1; }
           echo "PROJECT_DIR=$(dirname "$GRADLEW")" >> "$GITHUB_ENV"
 
       - name: Set up Java 17
@@ -59,7 +51,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: corsa-launcher-debug-apk
+          name: corsa-launcher-debug-apk-manual
           path: 'source/**/build/outputs/apk/debug/*.apk'
           if-no-files-found: error
           retention-days: 7
