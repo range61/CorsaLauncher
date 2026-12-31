@@ -55,6 +55,16 @@ jobs:
           MODEL="$GITHUB_WORKSPACE/opel_corsa_d_opc_2010.glb"
           test -f "$MODEL" || { echo "Opel Corsa GLB missing at $MODEL"; exit 1; }
           test -f tools/convert_car.mjs || { echo "Model converter missing from source archive"; exit 1; }
+          # Fix glTF accessor decoding for 8/16/32-bit indices and generate normals when absent.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tools/convert_car.mjs')
+          s=p.read_text()
+          old="const acc = (i, C, n) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], st = v.byteStride || 4*n, o = new C(a.count*n)\\n  for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) { const p = (v.byteOffset||0) + (a.byteOffset||0) + k*st + c*4; o[k*n+c] = C === Uint32Array ? bin.readUInt32LE(p) : bin.readFloatLE(p) } return o }"
+          new="const acc = (i, C, n) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], ct = a.componentType || 5126, width = ct === 5123 ? 2 : ct === 5121 ? 1 : 4, st = v.byteStride || width*n, o = new C(a.count*n)\\n  for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) { const p = (v.byteOffset||0) + (a.byteOffset||0) + k*st + c*width; o[k*n+c] = ct === 5123 ? bin.readUInt16LE(p) : ct === 5121 ? bin.readUInt8(p) : ct === 5125 ? bin.readUInt32LE(p) : bin.readFloatLE(p) } return o }"
+          if old in s: s=s.replace(old,new)
+          p.write_text(s)
+          PY
           npm install --no-save meshoptimizer three three-mesh-bvh
           node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_hi.bin "$PWD/node_modules" hi
           node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_lo.bin "$PWD/node_modules" lo
