@@ -54,71 +54,37 @@ jobs:
           s=s.replace('const P = acc(p.attributes.POSITION, Float32Array, 3), N = acc(p.attributes.NORMAL, Float32Array, 3), X = acc(p.indices, Uint32Array, 1)', 'if (p.attributes.POSITION == null) continue; const P = acc(p.attributes.POSITION, Float32Array, 3), X = p.indices != null ? acc(p.indices, Uint32Array, 1) : Uint32Array.from({length:P.length/3}, (_,i)=>i); let N = p.attributes.NORMAL != null ? acc(p.attributes.NORMAL, Float32Array, 3) : new Float32Array(P.length)')
           p.write_text(s)
           PY
-          npm install --no-save meshoptimizer three three-mesh-bvh @gltf-transform/core
-          # Force blue paint into the GLB's body/paint materials before conversion.
-          cat > /tmp/recolor.mjs <<'JS'
-          import { NodeIO } from '@gltf-transform/core';
-          const io = new NodeIO();
-          const doc = await io.read('/home/runner/work/CorsaLauncher/CorsaLauncher/opel_corsa_d_opc_2010.glb');
-          let changed = 0;
-          for (const m of doc.getRoot().listMaterials()) {
-            const n = (m.getName() || '').toLowerCase();
-            if (/body|carpaint|paint|exterior|corsa.*blue|blue.*corsa/.test(n)) {
-              m.setBaseColorFactor([0.035, 0.12, 0.34, 1]);
-              m.setMetallicFactor(0.45);
-              m.setRoughnessFactor(0.28);
-              changed++;
-            }
-          }
-          console.log('Recolored matching body materials:', changed);
-          if (!changed) {
-            for (const m of doc.getRoot().listMaterials()) {
-              console.log('Material:', m.getName());
-            }
-            throw new Error('No body paint material matched; refusing to silently ship unchanged color.');
-          }
-          await io.write('/home/runner/work/CorsaLauncher/CorsaLauncher/opel_corsa_d_opc_2010-blue.glb', doc);
-          JS
-          node /tmp/recolor.mjs
-          MODEL="$GITHUB_WORKSPACE/opel_corsa_d_opc_2010-blue.glb"
+          npm install --no-save meshoptimizer three three-mesh-bvh
+          MODEL="$GITHUB_WORKSPACE/opel_corsa_d_opc_2010.glb"
           test -f "$MODEL"
+          # Recolor actual GLB body-paint material(s), retaining texture and other materials.
           python3 - "$MODEL" <<'PY'
-          import json, struct, sys
+          import json, re, struct, sys
           from pathlib import Path
-          p=Path(sys.argv[1])
-          b=p.read_bytes()
-          if b[:4] != b'glTF':
-              raise SystemExit('Input is not a GLB file')
-          length=struct.unpack_from('<I',b,8)[0]
-          off=12
-          chunks=[]
-          doc=None
-          while off < length:
-              n,typ=struct.unpack_from('<II',b,off)
-              data=b[off+8:off+8+n]
-              chunks.append((typ,data))
-              if typ == 0x4E4F534A:
-                  doc=json.loads(data.decode('utf-8').rstrip(' \\0'))
+          p=Path(sys.argv[1]); b=p.read_bytes()
+          if b[:4] != b'glTF': raise SystemExit('Not a GLB')
+          total=struct.unpack_from('<I',b,8)[0]; off=12; chunks=[]; doc=None
+          while off < total:
+              n,typ=struct.unpack_from('<II',b,off); data=b[off+8:off+8+n]; chunks.append((typ,data))
+              if typ==0x4E4F534A: doc=json.loads(data.decode().rstrip(' \\0'))
               off += 8+n
-          if doc is None:
-              raise SystemExit('GLB JSON chunk not found')
-          mats=doc.get('materials',[])
-          for m in mats:
-              m['name']='carpaint'
-              m.pop('baseColorTexture',None)
-              pmr=m.setdefault('pbrMetallicRoughness',{})
-              pmr['baseColorFactor']=[0.10,0.25,0.62,1.0]
-              pmr['metallicFactor']=0.12
-              pmr['roughnessFactor']=0.48
-          raw=json.dumps(doc,separators=(',',':')).encode()
-          raw += b' ' * ((4-len(raw)%4)%4)
+          if doc is None: raise SystemExit('GLB JSON missing')
+          matches=[]
+          for m in doc.get('materials',[]):
+              name=(m.get('name') or '').lower()
+              if re.search(r'body|car.?paint|paint|exterior| кузов',name):
+                  pmr=m.setdefault('pbrMetallicRoughness',{})
+                  pmr['baseColorFactor']=[0.10,0.27,0.62,1.0]
+                  pmr['metallicFactor']=0.18; pmr['roughnessFactor']=0.42
+                  matches.append(m.get('name','<unnamed>'))
+          print('GLB materials:', [m.get('name','<unnamed>') for m in doc.get('materials',[])])
+          print('Recolored body paint:',matches)
+          if not matches: raise SystemExit('No body/paint material found; stop rather than ship unchanged color')
+          raw=json.dumps(doc,separators=(',',':')).encode(); raw+=b' '*((4-len(raw)%4)%4)
           chunks=[(typ,raw if typ==0x4E4F534A else data) for typ,data in chunks]
-          total=12+sum(8+len(data) for _,data in chunks)
-          out=bytearray(struct.pack('<4sII',b'glTF',2,total))
-          for typ,data in chunks:
-              out+=struct.pack('<II',len(data),typ)+data
+          size=12+sum(8+len(data) for _,data in chunks); out=bytearray(struct.pack('<4sII',b'glTF',2,size))
+          for typ,data in chunks: out+=struct.pack('<II',len(data),typ)+data
           p.write_bytes(out)
-          print(f'Forced {len(mats)} GLB materials to navy blue carpaint')
           PY
           node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_hi.bin "$PWD/node_modules" hi
           node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_lo.bin "$PWD/node_modules" lo
