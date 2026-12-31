@@ -73,7 +73,11 @@ jobs:
           s=s.replace('const fresh = () => { ch = chunks.find(q=>q.blend===blend && q.v.length < 60000) ; if (!ch) chunks.push(ch={blend,v:[],x:[]}); remap = new Map() }', 'const fresh = () => { ch = {blend,v:[],x:[]}; chunks.push(ch); remap = new Map() }')
           s=s.replace('if (ch.v.length > 65000) fresh()', 'if (ch.v.length + 3 > 60000) fresh()')
           s=s.replace("carpaint:[.95,.955,.965,1,1,0,.0006]", "carpaint:[.06,.16,.37,1,1,0,.0006]")
-          # Keep model coordinates representable by the launcher's signed 16-bit vertex format.\n          s=s.replace('return [r[2], r[1], -r[0]]', 'return [r[2] * .38, r[1] * .38, -r[0] * .38]')\n          p.write_text(s)
+          # Recenter model geometry (keep full scale) so large GLB scene offsets fit i16 and the car sits on y=0.
+          anchor='for (const g of Object.values(groups)) for (let i=0;i<g.n.length;i+=3)'
+          recenter="{ let lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity]; for(const g of Object.values(groups)) for(let i=0;i<g.p.length;i+=3) for(let a=0;a<3;a++){lo[a]=Math.min(lo[a],g.p[i+a]);hi[a]=Math.max(hi[a],g.p[i+a])} const off=[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2]; for(const g of Object.values(groups)) for(let i=0;i<g.p.length;i+=3) for(let a=0;a<3;a++) g.p[i+a]-=off[a]; console.log('Recenter',off,'size',hi.map((v,i)=>v-lo[i])) }\\n"
+          s=s.replace('// Ortam gölgesi:', recenter+'// Ortam gölgesi:')
+\n          s=s.replace('return [r[2], r[1], -r[0]]', 'return [r[2] * .38, r[1] * .38, -r[0] * .38]')\n          p.write_text(s)
           PY
           npm install --no-save meshoptimizer three three-mesh-bvh
           node tools/convert_car.mjs "$MODEL" app/src/main/assets/car_hi.bin "$PWD/node_modules" hi
